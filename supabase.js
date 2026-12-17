@@ -54,7 +54,7 @@ getElement("signupForm")?.addEventListener("submit", async e=>{
   const confirmPassword=getElement("signupConfirmPassword").value;
   if(password!==confirmPassword){ showMessage("signupMessage","Passwords do not match.",true); return; }
   const btn=getElement("signupSubmit"); btn.disabled=true; btn.textContent="Creating account...";
-  const {data,error}=await advertiserDB.auth.signUp({email,password,options:{data:[STRIPPED]
+  const {data,error}=await advertiserDB.auth.signUp({email,password,options:{data:{full_name:name}}});
   btn.disabled=false; btn.textContent="Create account";
   if(error){ showMessage("signupMessage",error.message,true); return; }
   if(data.session){ showMessage("signupMessage","Account created successfully!"); await refreshUser(); getElement("authPage").classList.remove("active"); }
@@ -90,8 +90,9 @@ advertiserDB.auth.onAuthStateChange(()=>{ setTimeout(refreshUser,0); });
 
 async function loadCategories(){
   const {data,error}=await advertiserDB.from("categories").select("*").order("name");
-  if(error){ console.error(error.message); return; }
-  categories=data||[]; renderCategories();
+  if(error){ console.error(error.message); categories=[]; }
+  else categories=data||[];
+  renderCategories();
 }
 function renderCategories(){
   const c=getElement("categoryList"); if(!c) return; c.innerHTML="";
@@ -154,7 +155,7 @@ getElement("advertisementForm")?.addEventListener("submit", async e=>{
 
 async function loadAdvertisements(){
   const {data,error}=await advertiserDB.from("advertisements").select("*").eq("status","approved").order("created_at",{ascending:false});
-  if(error){ getElement("advertisementFeed").innerHTML='<p class="empty-message">Could not load advertisements.</p>'; return; }
+  if(error){ getElement("advertisementFeed").innerHTML='<p class="empty-message">Could not load: '+error.message+'</p>'; return; }
   advertisements=data||[]; renderAdvertisementFeed();
 }
 function makeAdCard(ad, imageURL){
@@ -171,7 +172,7 @@ function makeAdCard(ad, imageURL){
 async function renderAdvertisementFeed(){
   const container=getElement("advertisementFeed"); if(!container) return;
   let results=advertisements.filter(ad=>{
-    const matchesCategory=activeCategory==="all"||String(ad.category_id)===activeCategory;
+    const matchesCategory=activeCategory==="all"||String(ad.category_id)===activeCategory||String(ad.ad_type)===activeCategory;
     const searchText=((ad.title||"")+" "+(ad.description||"")+" "+(ad.ad_type||"")+" "+(ad.location||"")).toLowerCase();
     return matchesCategory && searchText.includes(currentSearch.toLowerCase());
   });
@@ -210,7 +211,6 @@ async function deleteAd(ad){
   if(error){ alert(error.message); return; }
   await loadAdvertisements(); renderMyAds(); getElement("adDetails")?.classList.remove("active");
 }
-
 async function openAdvertisement(ad){
   selectedAd=ad;
   getElement("detailImage").src=await getThumbnailURL(ad.image_url);
@@ -248,12 +248,10 @@ getElement("reportAdBtn")?.addEventListener("click", async ()=>{
   if(error){ alert("Could not submit report: "+error.message); return; }
   alert("Report submitted. Thank you.");
 });
-
 function runSearch(value){ currentSearch=value.trim(); activeCategory="all"; renderCategories(); renderAdvertisementFeed(); }
 getElement("homeSearchBtn")?.addEventListener("click", ()=>runSearch(getElement("homeSearch").value));
 getElement("homeSearch")?.addEventListener("keydown", e=>{ if(e.key==="Enter") runSearch(e.target.value); });
 getElement("headerSearchBtn")?.addEventListener("click", ()=>{ showPage("home"); getElement("homeSearch")?.focus(); });
-
 getElement("boostInfoBtn")?.addEventListener("click", ()=>alert("Paid advertisement promotion is coming soon. You will be able to pay securely through Paystack to increase your advertisement visibility."));
 getElement("myAdsBtn")?.addEventListener("click", ()=>{ if(!currentUser){ showAuth("login"); return; } showPage("myAds"); });
 getElement("savedAdsBtn")?.addEventListener("click", ()=>showPage("saved"));
@@ -264,12 +262,10 @@ getElement("helpBtn")?.addEventListener("click", ()=>showPage("help"));
 getElement("settingsForm")?.addEventListener("submit", async e=>{
   e.preventDefault();
   const name=getElement("settingsName").value.trim(); if(!name) return;
-  const {error}=await advertiserDB.auth.updateUser({data:[STRIPPED]
+  const {error}=await advertiserDB.auth.updateUser({data:{full_name:name}});
   if(error){ showMessage("settingsMessage",error.message,true); return; }
   await refreshUser(); showMessage("settingsMessage","Name updated!");
 });
-
-// DARK MODE + CLEAR SAVED
 function applyTheme(){
   const savedTheme = localStorage.getItem("advertiser_theme") || "light";
   const isDark = savedTheme === "dark";
@@ -289,6 +285,5 @@ getElement("clearSavedBtn")?.addEventListener("click", ()=>{
   renderSavedFeed();
 });
 applyTheme();
-
 async function startAdvertiser(){ await refreshUser(); await loadCategories(); await loadAdvertisements(); }
 startAdvertiser();
