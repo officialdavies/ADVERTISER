@@ -1,3 +1,7 @@
+// ==========================================
+// ADVERTISER - SUPABASE CONNECTION
+// ==========================================
+
 const SUPABASE_URL = "https://dtmqevixskrlvygeosjz.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FA7JgOaTnjvh8ifqDlqtSQ_yE9p5Aum";
 
@@ -6,22 +10,66 @@ const advertiserDB = window.supabase.createClient(
   SUPABASE_PUBLISHABLE_KEY
 );
 
-let allAdvertisements = [];
-let allCategories = [];
-let activeCategory = "All";
-let currentAdvertisement = null;
-let currentUser = null;
+const STORAGE_BUCKET = "ADVERTISEMENT-MEDIA";
 
-// =====================================
+let currentUser = null;
+let categories = [];
+let advertisements = [];
+let selectedAd = null;
+let activeCategory = "all";
+let currentSearch = "";
+
+// ==========================================
+// GENERAL HELPERS
+// ==========================================
+
+const getElement = (id) => document.getElementById(id);
+
+function showMessage(id, message, isError = false) {
+  const element = getElement(id);
+  if (!element) return;
+
+  element.textContent = message;
+  element.style.color = isError ? "#d93025" : "#16803c";
+}
+
+function formatPrice(price) {
+  if (price === null || price === undefined || price === "") {
+    return "Contact for price";
+  }
+
+  return "₦" + Number(price).toLocaleString("en-NG");
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[character]);
+}
+
+function validExternalURL(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+// ==========================================
 // PAGE NAVIGATION
-// =====================================
+// ==========================================
 
 function showPage(pageName) {
   document.querySelectorAll(".page").forEach(page => {
     page.classList.remove("active");
   });
 
-  const page = document.getElementById(pageName);
+  const page = getElement(pageName + "Page");
   if (page) page.classList.add("active");
 
   document.querySelectorAll(".nav-btn").forEach(button => {
@@ -31,44 +79,12 @@ function showPage(pageName) {
     );
   });
 
-  document.getElementById("adDetails").classList.remove("active");
-  closeAuth();
+  getElement("adDetails")?.classList.remove("active");
+
+  if (pageName === "home") loadAdvertisements();
+  if (pageName === "profile") refreshUser();
+  if (pageName === "upload" && !currentUser) showAuth("login");
 }
-
-// =====================================
-// AUTHENTICATION SCREEN
-// =====================================
-
-function showAuth(type) {
-  const authPage = document.getElementById("authPage");
-
-  authPage.classList.add("active");
-
-  document.getElementById("loginForm").hidden = type !== "login";
-  document.getElementById("signupForm").hidden = type !== "signup";
-  document.getElementById("verificationMessage").hidden = true;
-
-  document.getElementById("loginTab").classList.toggle(
-    "active",
-    type === "login"
-  );
-
-  document.getElementById("signupTab").classList.toggle(
-    "active",
-    type === "signup"
-  );
-
-  document.getElementById("loginMessage").textContent = "";
-  document.getElementById("signupMessage").textContent = "";
-}
-
-function closeAuth() {
-  document.getElementById("authPage").classList.remove("active");
-}
-
-document.getElementById("profileAuthBtn").addEventListener("click", () => {
-  showAuth(currentUser ? "login" : "login");
-});
 
 document.querySelectorAll(".nav-btn").forEach(button => {
   button.addEventListener("click", () => {
@@ -76,514 +92,612 @@ document.querySelectorAll(".nav-btn").forEach(button => {
   });
 });
 
-// =====================================
-// SIGN UP
-// =====================================
+// ==========================================
+// AUTHENTICATION
+// ==========================================
 
-document.getElementById("signupForm").addEventListener("submit", async event => {
-  event.preventDefault();
+function showAuth(type = "login") {
+  const page = getElement("authPage");
+  if (!page) return;
 
-  const name = document.getElementById("signupName").value.trim();
-  const email = document.getElementById("signupEmail").value.trim();
-  const password = document.getElementById("signupPassword").value;
-  const confirmPassword = document.getElementById("signupConfirmPassword").value;
-
-  const message = document.getElementById("signupMessage");
-  const submitButton = document.getElementById("signupSubmit");
-
-  if (password !== confirmPassword) {
-    message.textContent = "Your passwords do not match.";
-    return;
-  }
-
-  if (password.length < 8) {
-    message.textContent = "Your password must contain at least 8 characters.";
-    return;
-  }
-
-  submitButton.disabled = true;
-  submitButton.textContent = "Creating account...";
-  message.textContent = "";
-
-  try {
-    const { data, error } = await advertiserDB.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: name
-        }
-      }
-    });
-
-    if (error) throw error;
-
-    if (data.user && !data.session) {
-      document.getElementById("signupForm").hidden = true;
-      document.getElementById("loginForm").hidden = true;
-      document.getElementById("verificationMessage").hidden = false;
-    } else if (data.session) {
-      await refreshUser();
-      closeAuth();
-      showPage("home");
-    }
-
-  } catch (error) {
-    message.textContent = error.message || "Registration failed. Please try again.";
-  } finally {
-    submitButton.disabled = false;
-    submitButton.textContent = "Create Account";
-  }
-});
-
-// =====================================
-// LOGIN
-// =====================================
-
-document.getElementById("loginForm").addEventListener("submit", async event => {
-  event.preventDefault();
-
-  const email = document.getElementById("loginEmail").value.trim();
-  const password = document.getElementById("loginPassword").value;
-
-  const message = document.getElementById("loginMessage");
-  const submitButton = document.getElementById("loginSubmit");
-
-  submitButton.disabled = true;
-  submitButton.textContent = "Logging in...";
-  message.textContent = "";
-
-  try {
-    const { data, error } = await advertiserDB.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if (error) throw error;
-
-    currentUser = data.user;
-    await refreshUser();
-
-    closeAuth();
-    showPage("home");
-
-  } catch (error) {
-    message.textContent = error.message || "Login failed. Please try again.";
-  } finally {
-    submitButton.disabled = false;
-    submitButton.textContent = "Log In";
-  }
-});
-
-// =====================================
-// USER PROFILE
-// =====================================
-
-async function refreshUser() {
-  const { data: { user }, error } = await advertiserDB.auth.getUser();
-
-  if (error) {
-    console.error("User check error:", error);
-    return;
-  }
-
-  currentUser = user;
-
-  const nameElement = document.getElementById("profileName");
-  const emailElement = document.getElementById("profileEmail");
-  const authButton = document.getElementById("profileAuthBtn");
-
-  if (currentUser) {
-    nameElement.textContent =
-      currentUser.user_metadata?.full_name || "ADVERTISER User";
-
-    emailElement.textContent = currentUser.email || "";
-
-    authButton.textContent = "Log Out";
-    authButton.onclick = logoutUser;
-  } else {
-    nameElement.textContent = "Your Account";
-    emailElement.textContent = "Sign in to manage your advertisements.";
-
-    authButton.textContent = "Log In / Sign Up";
-    authButton.onclick = () => showAuth("login");
-  }
+  page.classList.add("active");
+  showAuthTab(type);
 }
 
-// =====================================
-// LOG OUT
-// =====================================
+function showAuthTab(type) {
+  const loginForm = getElement("loginForm");
+  const signupForm = getElement("signupForm");
 
-async function logoutUser() {
-  const confirmLogout = confirm("Are you sure you want to log out?");
+  loginForm?.classList.toggle("active", type === "login");
+  signupForm?.classList.toggle("active", type === "signup");
 
-  if (!confirmLogout) return;
+  getElement("loginTab")?.classList.toggle("active", type === "login");
+  getElement("signupTab")?.classList.toggle("active", type === "signup");
+}
 
+getElement("loginTab")?.addEventListener("click", () => {
+  showAuthTab("login");
+});
+
+getElement("signupTab")?.addEventListener("click", () => {
+  showAuthTab("signup");
+});
+
+getElement("authBackBtn")?.addEventListener("click", () => {
+  getElement("authPage")?.classList.remove("active");
+  showPage("profile");
+});
+
+getElement("profileAuthBtn")?.addEventListener("click", () => {
+  showAuth(currentUser ? "login" : "login");
+});
+
+getElement("signupForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const name = getElement("signupName").value.trim();
+  const email = getElement("signupEmail").value.trim();
+  const password = getElement("signupPassword").value;
+  const confirmPassword = getElement("signupConfirmPassword").value;
+
+  if (password !== confirmPassword) {
+    showMessage("signupMessage", "Passwords do not match.", true);
+    return;
+  }
+
+  const button = getElement("signupSubmit");
+  button.disabled = true;
+  button.textContent = "Creating account...";
+
+  const { data, error } = await advertiserDB.auth.signUp({
+    email,
+    password,
+    options: {
+      data: { full_name: name }
+    }
+  });
+
+  button.disabled = false;
+  button.textContent = "Create account";
+
+  if (error) {
+    showMessage("signupMessage", error.message, true);
+    return;
+  }
+
+  if (data.session) {
+    showMessage("signupMessage", "Account created successfully!");
+    await refreshUser();
+    getElement("authPage").classList.remove("active");
+  } else {
+    showMessage(
+      "signupMessage",
+      "Account created. Check your email if confirmation is required."
+    );
+  }
+});
+
+getElement("loginForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const email = getElement("loginEmail").value.trim();
+  const password = getElement("loginPassword").value;
+
+  const button = getElement("loginSubmit");
+  button.disabled = true;
+  button.textContent = "Logging in...";
+
+  const { error } = await advertiserDB.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  button.disabled = false;
+  button.textContent = "Login";
+
+  if (error) {
+    showMessage("loginMessage", error.message, true);
+    return;
+  }
+
+  showMessage("loginMessage", "Login successful!");
+
+  await refreshUser();
+  getElement("authPage").classList.remove("active");
+  showPage("home");
+});
+
+async function refreshUser() {
+  const { data, error } = await advertiserDB.auth.getUser();
+
+  currentUser = error ? null : data.user;
+
+  getElement("profileName").textContent =
+    currentUser?.user_metadata?.full_name || "Welcome to ADVERTISER";
+
+  getElement("profileEmail").textContent =
+    currentUser?.email || "";
+
+  getElement("profileAuthBtn").textContent =
+    currentUser ? "Account logged in" : "Login / Sign up";
+
+  getElement("logoutBtn").style.display =
+    currentUser ? "block" : "none";
+
+  return currentUser;
+}
+
+getElement("logoutBtn")?.addEventListener("click", async () => {
   const { error } = await advertiserDB.auth.signOut();
 
   if (error) {
-    alert("Logout failed: " + error.message);
+    alert(error.message);
     return;
   }
 
   currentUser = null;
   await refreshUser();
   showPage("home");
-}
+});
 
-// =====================================
-// ADVERTISEMENT FUNCTIONS
-// =====================================
+advertiserDB.auth.onAuthStateChange(() => {
+  setTimeout(refreshUser, 0);
+});
 
-function safeMediaUrl(value) {
-  if (!value) return "";
-
-  try {
-    const url = new URL(value);
-
-    if (url.protocol === "https:" || url.protocol === "http:") {
-      return url.href;
-    }
-  } catch (error) {
-    return "";
-  }
-
-  return "";
-}
-
-function formatPrice(price) {
-  if (price === null || price === undefined || price === "") {
-    return "Contact for price";
-  }
-
-  const amount = Number(price);
-
-  if (!Number.isFinite(amount) || amount <= 0) {
-    return "Contact for price";
-  }
-
-  return "₦" + amount.toLocaleString("en-NG");
-}
-
-function getCategoryName(categoryId) {
-  const category = allCategories.find(
-    item => String(item.id) === String(categoryId)
-  );
-
-  return category ? category.name : "Other";
-}
-
-function createAdvertisementCard(ad) {
-  const card = document.createElement("article");
-  card.className = "ad-card";
-
-  const media = document.createElement("div");
-  media.className = "ad-image";
-
-  const imageUrl = safeMediaUrl(ad.image_url);
-  const videoUrl = safeMediaUrl(ad.video_url);
-
-  if (imageUrl) {
-    const image = document.createElement("img");
-    image.src = imageUrl;
-    image.alt = ad.title || "Advertisement";
-    image.loading = "lazy";
-    media.appendChild(image);
-  } else if (videoUrl) {
-    const video = document.createElement("video");
-    video.src = videoUrl;
-    video.muted = true;
-    video.playsInline = true;
-    video.preload = "metadata";
-    media.appendChild(video);
-  } else {
-    media.textContent = "AD";
-  }
-
-  const information = document.createElement("div");
-  information.className = "ad-info";
-
-  const category = document.createElement("p");
-  category.textContent = getCategoryName(ad.category_id);
-
-  const title = document.createElement("h3");
-  title.textContent = ad.title || "Untitled advertisement";
-
-  const price = document.createElement("p");
-  price.textContent = formatPrice(ad.price);
-
-  information.append(category, title, price);
-  card.append(media, information);
-
-  card.addEventListener("click", () => openAdvertisement(ad));
-
-  return card;
-}
-
-function renderAdvertisements(container, advertisements) {
-  container.replaceChildren();
-
-  advertisements.forEach(ad => {
-    container.appendChild(createAdvertisementCard(ad));
-  });
-}
-
-function getFilteredAdvertisements(searchText = "") {
-  const search = searchText.trim().toLowerCase();
-
-  return allAdvertisements.filter(ad => {
-    const categoryName = getCategoryName(ad.category_id);
-
-    const matchesCategory =
-      activeCategory === "All" ||
-      String(ad.category_id) === String(activeCategory);
-
-    const searchableText = [
-      ad.title,
-      ad.description,
-      ad.contact_info,
-      categoryName
-    ].join(" ").toLowerCase();
-
-    return matchesCategory && searchableText.includes(search);
-  });
-}
-
-function renderHomeFeed() {
-  const searchText = document.getElementById("homeSearch").value;
-  const filtered = getFilteredAdvertisements(searchText);
-
-  renderAdvertisements(
-    document.getElementById("feedGrid"),
-    filtered
-  );
-
-  const message = document.getElementById("feedMessage");
-
-  message.hidden = filtered.length > 0;
-
-  if (filtered.length === 0) {
-    message.textContent = allAdvertisements.length === 0
-      ? "No approved advertisements are available yet. Check back soon."
-      : "No advertisements match your search.";
-  }
-}
-
-function renderSearchPage() {
-  const searchText = document.getElementById("searchPageInput").value;
-
-  renderAdvertisements(
-    document.getElementById("searchResults"),
-    getFilteredAdvertisements(searchText)
-  );
-}
-
-// =====================================
+// ==========================================
 // LOAD CATEGORIES
-// =====================================
+// ==========================================
 
 async function loadCategories() {
   const { data, error } = await advertiserDB
     .from("categories")
-    .select("id, name")
-    .order("name", { ascending: true });
+    .select("*")
+    .order("name");
 
   if (error) {
-    console.error("Category loading error:", error);
+    console.error("Category error:", error.message);
     return;
   }
 
-  allCategories = data || [];
+  categories = data || [];
+  renderCategories();
+  renderUploadCategories();
+}
 
-  const categoryList = document.getElementById("categoryList");
-  categoryList.replaceChildren();
+function renderCategories() {
+  const container = getElement("categoryList");
+  if (!container) return;
+
+  container.innerHTML = "";
 
   const allButton = document.createElement("button");
-  allButton.className = "category-btn selected";
-  allButton.dataset.category = "All";
-  allButton.textContent = "For You";
+  allButton.className =
+    "category-item" + (activeCategory === "all" ? " active" : "");
+  allButton.textContent = "All";
+  allButton.onclick = () => selectCategory("all");
+  container.appendChild(allButton);
 
-  categoryList.appendChild(allButton);
-
-  allCategories.forEach(category => {
+  categories.forEach(category => {
     const button = document.createElement("button");
-    button.className = "category-btn";
-    button.dataset.category = category.id;
-    button.textContent = category.name;
 
-    categoryList.appendChild(button);
+    button.className =
+      "category-item" +
+      (activeCategory === String(category.id) ? " active" : "");
+
+    button.textContent = category.name;
+    button.onclick = () => selectCategory(String(category.id));
+
+    container.appendChild(button);
   });
 }
 
-// =====================================
-// LOAD APPROVED ADVERTISEMENTS
-// =====================================
+function renderUploadCategories() {
+  const select = getElement("adType");
+  if (!select) return;
 
-async function loadAdvertisements() {
-  const feedMessage = document.getElementById("feedMessage");
+  // Advertisement types are deliberately kept separate
+  // from database browsing categories.
+}
 
-  feedMessage.hidden = false;
-  feedMessage.textContent = "Loading advertisements...";
+function selectCategory(categoryId) {
+  activeCategory = categoryId;
+  renderCategories();
+  renderAdvertisementFeed();
+}
 
-  const { data, error } = await advertiserDB
-    .from("advertisements")
-    .select(
-      "id, user_id, category_id, title, description, image_url, video_url, price, contact_info, status, created_at"
-    )
-    .eq("status", "approved")
-    .order("created_at", { ascending: false });
+// ==========================================
+// STORAGE - THUMBNAIL UPLOAD
+// ==========================================
+
+async function uploadThumbnail(file) {
+  if (!currentUser) {
+    throw new Error("Please log in before publishing.");
+  }
+
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp"
+  ];
+
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error("Only JPG, PNG and WebP thumbnails are allowed.");
+  }
+
+  if (file.size > 1024 * 1024) {
+    throw new Error("Your thumbnail must not exceed 1 MB.");
+  }
+
+  const extension = file.type === "image/png"
+    ? "png"
+    : file.type === "image/webp"
+      ? "webp"
+      : "jpg";
+
+  const filePath =
+    currentUser.id + "/" + crypto.randomUUID() + "." + extension;
+
+  const { error } = await advertiserDB.storage
+    .from(STORAGE_BUCKET)
+    .upload(filePath, file, {
+      contentType: file.type,
+      upsert: false
+    });
 
   if (error) {
-    console.error("Advertisement loading error:", error);
-    feedMessage.textContent =
-      "We couldn't load advertisements. Please refresh and try again.";
+    throw new Error("Thumbnail upload failed: " + error.message);
+  }
+
+  return filePath;
+}
+
+async function getThumbnailURL(path) {
+  if (!path) return "";
+
+  const { data, error } = await advertiserDB.storage
+    .from(STORAGE_BUCKET)
+    .createSignedUrl(path, 3600);
+
+  if (error) {
+    console.error("Thumbnail URL error:", error.message);
+    return "";
+  }
+
+  return data.signedUrl;
+}
+
+// ==========================================
+// THUMBNAIL PREVIEW
+// ==========================================
+
+getElement("adThumbnail")?.addEventListener("change", event => {
+  const file = event.target.files[0];
+  const preview = getElement("thumbnailPreview");
+
+  preview.innerHTML = "";
+
+  if (!file) return;
+
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    showMessage("uploadMessage", "Choose a JPG, PNG or WebP image.", true);
+    event.target.value = "";
     return;
   }
 
-  allAdvertisements = data || [];
-
-  renderHomeFeed();
-  renderSearchPage();
-
-  console.log(
-    "ADVERTISER advertisements loaded:",
-    allAdvertisements.length
-  );
-}
-
-// =====================================
-// OPEN ADVERTISEMENT DETAILS
-// =====================================
-
-function openAdvertisement(ad) {
-  currentAdvertisement = ad;
-
-  document.getElementById("detailCategory").textContent =
-    getCategoryName(ad.category_id);
-
-  document.getElementById("detailTitle").textContent =
-    ad.title || "Advertisement";
-
-  document.getElementById("detailPrice").textContent =
-    formatPrice(ad.price);
-
-  document.getElementById("detailDescription").textContent =
-    ad.description || "No description provided.";
-
-  document.getElementById("detailContact").textContent =
-    ad.contact_info || "Contact information not provided.";
-
-  const mediaContainer = document.getElementById("detailImage");
-  mediaContainer.replaceChildren();
-
-  const imageUrl = safeMediaUrl(ad.image_url);
-  const videoUrl = safeMediaUrl(ad.video_url);
-
-  if (imageUrl) {
-    const image = document.createElement("img");
-    image.src = imageUrl;
-    image.alt = ad.title || "Advertisement";
-    mediaContainer.appendChild(image);
-  } else if (videoUrl) {
-    const video = document.createElement("video");
-    video.src = videoUrl;
-    video.controls = true;
-    video.playsInline = true;
-    mediaContainer.appendChild(video);
-  } else {
-    mediaContainer.textContent = "AD";
+  if (file.size > 1024 * 1024) {
+    showMessage("uploadMessage", "Image must not exceed 1 MB.", true);
+    event.target.value = "";
+    return;
   }
 
-  document.getElementById("adDetails").classList.add("active");
-}
+  const image = document.createElement("img");
+  image.alt = "Thumbnail preview";
+  image.src = URL.createObjectURL(file);
 
-document.getElementById("closeDetails").addEventListener("click", () => {
-  document.getElementById("adDetails").classList.remove("active");
+  preview.appendChild(image);
 });
 
-// =====================================
-// SEARCH AND CATEGORY EVENTS
-// =====================================
+// ==========================================
+// PUBLISH ADVERTISEMENT
+// ==========================================
 
-document.getElementById("categoryList").addEventListener("click", event => {
-  const button = event.target.closest(".category-btn");
+getElement("advertisementForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
 
-  if (!button) return;
-
-  activeCategory = button.dataset.category;
-
-  document.querySelectorAll(".category-btn").forEach(item => {
-    item.classList.toggle("selected", item === button);
-  });
-
-  renderHomeFeed();
-});
-
-document.getElementById("homeSearch").addEventListener("input", renderHomeFeed);
-document.getElementById("homeSearchBtn").addEventListener("click", renderHomeFeed);
-
-document.getElementById("searchPageInput").addEventListener("input", renderSearchPage);
-document.getElementById("searchPageBtn").addEventListener("click", renderSearchPage);
-
-// =====================================
-// SAVE, CONTACT AND SHARE
-// =====================================
-
-document.getElementById("saveAdBtn").addEventListener("click", () => {
   if (!currentUser) {
     showAuth("login");
     return;
   }
 
-  alert("The saved advertisements feature will be connected next.");
+  const type = getElement("adType").value;
+  const title = getElement("adTitle").value.trim();
+  const description = getElement("adDescription").value.trim();
+  const file = getElement("adThumbnail").files[0];
+  const externalURL = getElement("externalUrl").value.trim();
+  const priceValue = getElement("adPrice").value;
+  const location = getElement("adLocation").value.trim();
+  const contact = getElement("adContact").value.trim();
+
+  if (!type || !title || !description || !file || !externalURL) {
+    showMessage("uploadMessage", "Please complete all required fields.", true);
+    return;
+  }
+
+  if (!validExternalURL(externalURL)) {
+    showMessage("uploadMessage", "Enter a valid external link beginning with http:// or https://.", true);
+    return;
+  }
+
+  const button = getElement("publishAdBtn");
+  button.disabled = true;
+  button.textContent = "Publishing...";
+
+  let uploadedPath = null;
+
+  try {
+    uploadedPath = await uploadThumbnail(file);
+
+    const advertisement = {
+      user_id: currentUser.id,
+      title,
+      description,
+      ad_type: type,
+      image_url: uploadedPath,
+      external_url: externalURL,
+      price: priceValue === "" ? null : Number(priceValue),
+      location: location || null,
+      contact_info: contact || null,
+      status: "approved"
+    };
+
+    const { error } = await advertiserDB
+      .from("advertisements")
+      .insert(advertisement);
+
+    if (error) {
+      await advertiserDB.storage
+        .from(STORAGE_BUCKET)
+        .remove([uploadedPath]);
+
+      throw error;
+    }
+
+    showMessage("uploadMessage", "Your advertisement has been published!");
+
+    getElement("advertisementForm").reset();
+    getElement("thumbnailPreview").innerHTML = "";
+
+    await loadAdvertisements();
+    showPage("home");
+
+  } catch (error) {
+    console.error("Publishing error:", error);
+    showMessage("uploadMessage", error.message || "Could not publish advertisement.", true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Publish advertisement";
+  }
 });
 
-document.getElementById("mainAdAction").addEventListener("click", () => {
-  if (!currentAdvertisement) return;
+// ==========================================
+// LOAD ADVERTISEMENTS
+// ==========================================
 
-  alert(
-    "Advertiser contact information:\n\n" +
-    (currentAdvertisement.contact_info || "Not provided")
-  );
+async function loadAdvertisements() {
+  const { data, error } = await advertiserDB
+    .from("advertisements")
+    .select("*")
+    .eq("status", "approved")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Advertisement error:", error.message);
+    getElement("advertisementFeed").innerHTML =
+      '<p class="empty-message">Could not load advertisements.</p>';
+    return;
+  }
+
+  advertisements = data || [];
+  renderAdvertisementFeed();
+}
+
+async function renderAdvertisementFeed() {
+  const container = getElement("advertisementFeed");
+  if (!container) return;
+
+  let results = advertisements.filter(ad => {
+    const matchesCategory =
+      activeCategory === "all" ||
+      String(ad.category_id) === activeCategory;
+
+    const searchText = (
+      (ad.title || "") + " " +
+      (ad.description || "") + " " +
+      (ad.ad_type || "") + " " +
+      (ad.location || "")
+    ).toLowerCase();
+
+    const matchesSearch = searchText.includes(currentSearch.toLowerCase());
+
+    return matchesCategory && matchesSearch;
+  });
+
+  container.innerHTML = "";
+
+  if (!results.length) {
+    container.innerHTML =
+      '<p class="empty-message">No advertisements found yet.</p>';
+    return;
+  }
+
+  for (const ad of results) {
+    const imageURL = await getThumbnailURL(ad.image_url);
+
+    const card = document.createElement("article");
+    card.className = "ad-card";
+
+    const image = document.createElement("img");
+    image.src = imageURL;
+    image.alt = ad.title || "Advertisement thumbnail";
+    image.loading = "lazy";
+
+    const content = document.createElement("div");
+    content.className = "ad-card-content";
+
+    const title = document.createElement("h3");
+    title.textContent = ad.title;
+
+    const type = document.createElement("p");
+    type.textContent = ad.ad_type || "Advertisement";
+
+    const price = document.createElement("p");
+    price.textContent = formatPrice(ad.price);
+
+    content.append(type, title, price);
+    card.append(image, content);
+
+    card.addEventListener("click", () => openAdvertisement(ad));
+    container.appendChild(card);
+  }
+}
+
+// ==========================================
+// ADVERTISEMENT DETAILS
+// ==========================================
+
+async function openAdvertisement(ad) {
+  selectedAd = ad;
+
+  getElement("detailImage").src =
+    await getThumbnailURL(ad.image_url);
+
+  getElement("detailCategory").textContent = ad.ad_type || "";
+  getElement("detailTitle").textContent = ad.title || "";
+  getElement("detailPrice").textContent = formatPrice(ad.price);
+  getElement("detailDescription").textContent = ad.description || "";
+  getElement("detailLocation").textContent = ad.location || "";
+
+  getElement("adDetails").classList.add("active");
+}
+
+getElement("closeDetails")?.addEventListener("click", () => {
+  getElement("adDetails").classList.remove("active");
 });
 
-document.getElementById("shareAdBtn").addEventListener("click", async () => {
-  if (!currentAdvertisement) return;
+getElement("mainAdAction")?.addEventListener("click", () => {
+  if (!selectedAd || !validExternalURL(selectedAd.external_url)) return;
+
+  window.open(selectedAd.external_url, "_blank", "noopener,noreferrer");
+});
+
+getElement("shareAdBtn")?.addEventListener("click", async () => {
+  if (!selectedAd) return;
 
   const shareData = {
-    title: currentAdvertisement.title || "ADVERTISER",
-    text: currentAdvertisement.description || "View this advertisement on ADVERTISER."
+    title: selectedAd.title,
+    text: selectedAd.description,
+    url: selectedAd.external_url
   };
 
   if (navigator.share) {
     try {
       await navigator.share(shareData);
     } catch (error) {
-      console.log("Sharing cancelled or unavailable.");
+      if (error.name !== "AbortError") console.error(error);
     }
   } else {
-    alert(shareData.title + "\n\n" + shareData.text);
+    await navigator.clipboard.writeText(selectedAd.external_url);
+    alert("Advertisement link copied.");
   }
 });
 
-// =====================================
+// ==========================================
+// SEARCH
+// ==========================================
+
+function runSearch(value) {
+  currentSearch = value.trim();
+  activeCategory = "all";
+  renderCategories();
+  renderAdvertisementFeed();
+}
+
+getElement("homeSearchBtn")?.addEventListener("click", () => {
+  runSearch(getElement("homeSearch").value);
+});
+
+getElement("homeSearch")?.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    runSearch(event.target.value);
+  }
+});
+
+getElement("searchSubmit")?.addEventListener("click", () => {
+  runSearch(getElement("searchInput").value);
+  showPage("home");
+});
+
+getElement("headerSearchBtn")?.addEventListener("click", () => {
+  showPage("search");
+  getElement("searchInput")?.focus();
+});
+
+// ==========================================
+// PROMOTION INFORMATION
+// ==========================================
+
+getElement("boostInfoBtn")?.addEventListener("click", () => {
+  alert(
+    "Paid advertisement promotion is coming soon. " +
+    "You will be able to pay securely through Paystack " +
+    "to increase your advertisement visibility."
+  );
+});
+
+// ==========================================
+// PLACEHOLDER BUTTONS
+// ==========================================
+
+getElement("myAdsBtn")?.addEventListener("click", () => {
+  alert("Your personal advertisement dashboard is coming next.");
+});
+
+getElement("savedAdsBtn")?.addEventListener("click", () => {
+  alert("Saved advertisements are coming next.");
+});
+
+getElement("premiumBtn")?.addEventListener("click", () => {
+  alert("Premium membership is coming next.");
+});
+
+getElement("myPaymentsBtn")?.addEventListener("click", () => {
+  alert("Payment history is coming next.");
+});
+
+getElement("settingsBtn")?.addEventListener("click", () => {
+  alert("Settings are coming next.");
+});
+
+getElement("helpBtn")?.addEventListener("click", () => {
+  alert("Help and support is coming next.");
+});
+
+getElement("saveAdBtn")?.addEventListener("click", () => {
+  alert("Save advertisement functionality is coming next.");
+});
+
+getElement("reportAdBtn")?.addEventListener("click", () => {
+  alert("Advertisement reporting will be connected after the reports database is created.");
+});
+
+// ==========================================
 // START APPLICATION
-// =====================================
+// ==========================================
 
 async function startAdvertiser() {
-  console.log("ADVERTISER Supabase connection initialized!");
-
   await refreshUser();
   await loadCategories();
   await loadAdvertisements();
-
-  advertiserDB.auth.onAuthStateChange((_event, session) => {
-    currentUser = session?.user || null;
-
-    setTimeout(() => {
-      refreshUser();
-    }, 0);
-  });
 }
 
 startAdvertiser();
