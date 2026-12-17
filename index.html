@@ -10,9 +10,7 @@
 <body>
 
   <header class="topbar">
-    <a href="#" class="brand" onclick="showPage('home'); return false;">
-      ADVERTISER
-    </a>
+    <a href="#" class="brand" onclick="showPage('home'); return false;">ADVERTISER</a>
     <div class="header-actions">
       <button id="headerSearchBtn" aria-label="Search">⌕</button>
     </div>
@@ -20,50 +18,35 @@
 
   <main id="app">
 
-    <!-- HOME FEED -->
     <section id="homePage" class="page active">
-      <div class="welcome-section">
-        <h2>Discover something new</h2>
-        <p>Get Things Updated.</p>
+      <div class="home-sticky-header">
+        <div class="welcome-section">
+          <h2>Discover something new</h2>
+          <p>Get Things Updated.</p>
+        </div>
+        <div class="search-box">
+          <input id="homeSearch" type="search" placeholder="Search advertisements...">
+          <button id="homeSearchBtn">Search</button>
+        </div>
+        <div id="categoryList" class="category-list"></div>
+        <div class="feed-heading"><h3>Explore advertisements</h3></div>
       </div>
-
-      <div class="search-box">
-        <input id="homeSearch" type="search"
-          placeholder="Search advertisements...">
-        <button id="homeSearchBtn">Search</button>
-      </div>
-
-      <div id="categoryList" class="category-list"></div>
-
-      <div class="feed-heading">
-        <h3>Explore advertisements</h3>
-      </div>
-
-      <div id="advertisementFeed" class="ad-grid">
-        <p class="loading-text">Loading advertisements...</p>
-      </div>
+      <div id="advertisementFeed" class="ad-grid"><p class="loading-text">Loading advertisements...</p></div>
     </section>
 
-    <!-- SAVED PAGE -->
     <section id="savedPage" class="page">
-      <div class="page-heading">
-        <h2>Saved</h2>
-        <p>Your saved advertisements.</p>
-      </div>
-      <div id="savedResults" class="ad-grid">
-        <p class="loading-text">No saved advertisements yet.</p>
-      </div>
+      <div class="page-heading"><h2>Saved</h2><p>Your saved advertisements.</p></div>
+      <div id="savedResults" class="ad-grid"><p class="loading-text">No saved advertisements yet.</p></div>
     </section>
 
-    <!-- UPLOAD PAGE -->
+    <section id="myAdsPage" class="page">
+      <div class="page-heading"><h2>My advertisements</h2><p>Manage your published advertisements.</p></div>
+      <div id="myAdsResults" class="ad-grid"><p class="loading-text">Loading your advertisements...</p></div>
+    </section>
+
     <section id="uploadPage" class="page">
-      <div class="page-heading">
-        <h2>Create advertisement</h2>
-        <p>Promote your product, service or content.</p>
-      </div>
-
+      <div class="page-heading"><h2>Create advertisement</h2><p>Promote your product, service or content.</p></div>
       <form id="advertisementForm">
-
         <label for="adType">Advertisement type</label>
         <select id="adType" required>
           <option value="">Select advertisement type</option>
@@ -74,34 +57,17 @@
           <option value="book">Book</option>
           <option value="other">Other</option>
         </select>
-
         <label for="adTitle">Name / Title</label>
-        <input id="adTitle" type="text"
-          placeholder="Enter advertisement title" required>
-
+        <input id="adTitle" type="text" placeholder="Enter advertisement title" required>
         <label for="adDescription">Description</label>
-        <textarea id="adDescription"
-          placeholder="Describe what you are advertising..."
-          rows="5" required></textarea>
-
+        <textarea id="adDescription" placeholder="Describe what you are advertising..." rows="5" required></textarea>
         <label for="adThumbnail">Thumbnail image</label>
-        <input id="adThumbnail" type="file"
-          accept="image/jpeg,image/png,image/webp" required>
-
-        <p class="form-hint">
-          Upload one thumbnail image. Maximum file size: 2 MB.
-        </p>
-
+        <input id="adThumbnail" type="file" accept="image/jpeg,image/png,image/webp" required>
+        <p class="form-hint">Upload one thumbnail image. Maximum file size: 2 MB.</p>
         <div id="thumbnailPreview" class="thumbnail-preview"></div>
-
         <label for="externalUrl">Advertisement link</label>
-        <input id="externalUrl" type="url"
-          placeholder="https://..." required>
-
-        <p class="form-hint">
-          Paste your TikTok, YouTube, website, shopping or other external link.
-        </p>
-
+        <input id="externalUrl" type="url" placeholder="https://..." required>
+        <p class="form-hint">Paste your TikTok, YouTube, website, shopping or other external link.</p>
         <label for="adButtonText">Button text</label>
         <select id="adButtonText" required>
           <option value="Visit Website">Visit Website</option>
@@ -115,61 +81,33 @@
           <option value="Listen Now">Listen Now</option>
           <option value="Contact Now">Contact Now</option>
         </select>
-
-        <p class="form-hint">
-          This is the text people will see on the button in your ad.
-        </p>
-
+        <p class="form-hint">This is the text people will see on the button in your ad.</p>
         <label for="adButtonTextCustom">Custom button text (optional)</label>
-        <input id="adButtonTextCustom" type="text"
-          placeholder="e.g. Get My Free Guide">
-
-        <p class="form-hint">
-          If you type custom text, it will be used instead of the option above.
-        </p>
-
+        <input id="adButtonTextCustom" type="text" placeholder="e.g. Get My Free Guide">
+        <p class="form-hint">If you type custom text, it will be used instead of the option above.</p>
         <label for="adPrice">Price (optional)</label>
-        <input id="adPrice" type="number"
-          min="0" step="0.01" placeholder="Enter price">
-
+        <input id="adPrice" type="number" min="0" step="0.01" placeholder="Enter price">
         <label for="adLocation">Location (optional)</label>
-        <input id="adLocation" type="text"
-          placeholder="City, state or country">
-
+        <input id="adLocation" type="text" placeholder="City, state or country">
         <label for="adContact">Contact information (optional)</label>
-        <input id="adContact" type="text"
-          placeholder="Phone number, email or contact details">
-
-        <button type="submit" id="publishAdBtn" class="primary-btn">
-          Publish advertisement
-        </button>
-
+        <input id="adContact" type="text" placeholder="Phone number, email or contact details">
+        <button type="submit" id="publishAdBtn" class="primary-btn">Publish advertisement</button>
         <p id="uploadMessage" class="form-message"></p>
       </form>
-
       <div class="promotion-info">
         <h3>Want more people to see your advert?</h3>
-        <p>
-          Publish normally for free, or pay to boost your advertisement
-          and receive additional visibility.
-        </p>
-        <button type="button" id="boostInfoBtn">
-          Learn about promotion
-        </button>
+        <p>Publish normally for free, or pay to boost your advertisement and receive additional visibility.</p>
+        <button type="button" id="boostInfoBtn">Learn about promotion</button>
       </div>
     </section>
 
-    <!-- PROFILE PAGE -->
     <section id="profilePage" class="page">
       <div class="profile-header">
         <div class="profile-avatar">A</div>
         <h2 id="profileName">Welcome to ADVERTISER</h2>
         <p id="profileEmail"></p>
-        <button id="profileAuthBtn" class="primary-btn">
-          Login / Sign up
-        </button>
+        <button id="profileAuthBtn" class="primary-btn">Login / Sign up</button>
       </div>
-
       <div class="profile-menu">
         <button id="myAdsBtn">My advertisements</button>
         <button id="savedAdsBtn">Saved advertisements</button>
@@ -181,102 +119,93 @@
       </div>
     </section>
 
-    <!-- AUTHENTICATION PAGE -->
+    <section id="settingsPage" class="page">
+      <div class="page-heading"><h2>Settings</h2><p>Manage your account.</p></div>
+      <form id="settingsForm">
+        <label for="settingsName">Full name</label>
+        <input id="settingsName" type="text" required>
+        <button type="submit" class="primary-btn">Save name</button>
+        <p id="settingsMessage" class="form-message"></p>
+      </form>
+      <div style="background:#fff;padding:16px;border-radius:12px;margin-top:16px;">
+        <h3 style="margin-bottom:10px;">Appearance</h3>
+        <label style="display:flex;justify-content:space-between;align-items:center;">
+          Dark Mode
+          <input id="darkModeToggle" type="checkbox" style="width:20px;height:20px;">
+        </label>
+        <p style="font-size:13px;color:#666;margin-top:8px;">Turn on for night use.</p>
+      </div>
+      <div style="background:#fff;padding:16px;border-radius:12px;margin-top:12px;">
+        <h3 style="margin-bottom:6px;">App version</h3>
+        <p style="font-size:14px;color:#666;">ADVERTISER v1.0.0</p>
+        <button id="clearSavedBtn" type="button" style="margin-top:12px;width:100%;padding:11px;border:1px solid #ddd;background:#fff;border-radius:10px;">Clear saved advertisements</button>
+      </div>
+      <button id="settingsLogoutBtn" style="margin-top:16px;width:100%;padding:12px;border:1px solid #ddd;background:#fff;border-radius:10px;">Logout</button>
+    </section>
+
+    <section id="helpPage" class="page">
+      <div class="page-heading"><h2>Help and support</h2></div>
+      <div style="background:#fff;padding:16px;border-radius:12px;line-height:1.6;">
+        <p><b>How to publish:</b> Go to Upload, fill the form, add a thumbnail under 2 MB, and Publish.</p>
+        <p><b>How to delete:</b> Profile → My advertisements → Delete.</p>
+        <p><b>How to save:</b> Open any ad → Save advertisement.</p>
+        <p><b>Promotion:</b> Coming soon via Paystack.</p>
+        <p><b>Support:</b> Contact us via the email on your profile page.</p>
+      </div>
+    </section>
+
     <section id="authPage" class="auth-page">
       <div class="auth-container">
         <button id="authBackBtn" type="button">← Back</button>
-
         <h2>Welcome to ADVERTISER</h2>
         <p>Sign in or create your account.</p>
-
         <div class="auth-tabs">
           <button type="button" id="loginTab">Login</button>
           <button type="button" id="signupTab">Sign up</button>
         </div>
-
         <form id="loginForm" class="auth-form">
           <h3>Login</h3>
-
-          <label for="loginEmail">Email</label>
-          <input id="loginEmail" type="email" required>
-
-          <label for="loginPassword">Password</label>
-          <input id="loginPassword" type="password" required>
-
-          <button type="submit" id="loginSubmit">Login</button>
-          <p id="loginMessage"></p>
+          <label for="loginEmail">Email</label><input id="loginEmail" type="email" required>
+          <label for="loginPassword">Password</label><input id="loginPassword" type="password" required>
+          <button type="submit" id="loginSubmit">Login</button><p id="loginMessage"></p>
         </form>
-
         <form id="signupForm" class="auth-form">
           <h3>Create account</h3>
-
-          <label for="signupName">Full name</label>
-          <input id="signupName" type="text" required>
-
-          <label for="signupEmail">Email</label>
-          <input id="signupEmail" type="email" required>
-
-          <label for="signupPassword">Password</label>
-          <input id="signupPassword" type="password" minlength="6" required>
-
-          <label for="signupConfirmPassword">Confirm password</label>
-          <input id="signupConfirmPassword" type="password"
-            minlength="6" required>
-
-          <button type="submit" id="signupSubmit">Create account</button>
-          <p id="signupMessage"></p>
+          <label for="signupName">Full name</label><input id="signupName" type="text" required>
+          <label for="signupEmail">Email</label><input id="signupEmail" type="email" required>
+          <label for="signupPassword">Password</label><input id="signupPassword" type="password" minlength="6" required>
+          <label for="signupConfirmPassword">Confirm password</label><input id="signupConfirmPassword" type="password" minlength="6" required>
+          <button type="submit" id="signupSubmit">Create account</button><p id="signupMessage"></p>
         </form>
-
-        <div id="verificationMessage" hidden>
-          Check your email if confirmation is required.
-        </div>
+        <div id="verificationMessage" hidden>Check your email if confirmation is required.</div>
       </div>
     </section>
 
-    <!-- ADVERTISEMENT DETAILS -->
     <section id="adDetails" class="ad-details">
       <button type="button" id="closeDetails">← Back</button>
-
       <img id="detailImage" src="" alt="Advertisement thumbnail">
-
       <p id="detailCategory"></p>
       <h2 id="detailTitle"></h2>
       <p id="detailPrice"></p>
       <p id="detailDescription"></p>
       <p id="detailLocation"></p>
-
       <button type="button" id="saveAdBtn">Save advertisement</button>
       <button type="button" id="mainAdAction">Visit Website</button>
       <button type="button" id="shareAdBtn">Share advertisement</button>
       <button type="button" id="reportAdBtn">Report advertisement</button>
+      <button type="button" id="deleteAdBtn" style="display:none;background:#d93025;color:#fff;border:none;padding:12px;border-radius:10px;width:100%;">Delete my advertisement</button>
     </section>
 
   </main>
 
-  <!-- BOTTOM NAVIGATION -->
   <nav class="bottom-nav">
-    <button class="nav-btn active" data-page="home">
-      <span>⌂</span>
-      <small>Home</small>
-    </button>
-
-    <button class="nav-btn" data-page="saved">
-      <span>♡</span>
-      <small>Saved</small>
-    </button>
-
-    <button class="nav-btn" data-page="upload">
-      <span>＋</span>
-      <small>Upload</small>
-    </button>
-
-    <button class="nav-btn" data-page="profile">
-      <span>♙</span>
-      <small>Profile</small>
-    </button>
+    <button class="nav-btn active" data-page="home"><span>⌂</span><small>Home</small></button>
+    <button class="nav-btn" data-page="saved"><span>♡</span><small>Saved</small></button>
+    <button class="nav-btn" data-page="upload"><span>＋</span><small>Upload</small></button>
+    <button class="nav-btn" data-page="profile"><span>♙</span><small>Profile</small></button>
   </nav>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase.js"></script>
 </body>
-</html>
+                                           </html>
