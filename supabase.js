@@ -11,6 +11,7 @@ const advertiserDB = window.supabase.createClient(
 );
 
 const STORAGE_BUCKET = "ADVERTISEMENT-MEDIA";
+const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024;
 
 let currentUser = null;
 let categories = [];
@@ -19,8 +20,6 @@ let selectedAd = null;
 let activeCategory = "all";
 let currentSearch = "";
 
-// Saved ads are stored on this device for now
-// so Saved works without a new database table yet.
 function getSavedIds() {
   try {
     return JSON.parse(localStorage.getItem("advertiser_saved_ids") || "[]");
@@ -83,19 +82,12 @@ function showPage(pageName) {
   document.querySelectorAll(".page").forEach(page => {
     page.classList.remove("active");
   });
-
   const page = getElement(pageName + "Page");
   if (page) page.classList.add("active");
-
   document.querySelectorAll(".nav-btn").forEach(button => {
-    button.classList.toggle(
-      "active",
-      button.dataset.page === pageName
-    );
+    button.classList.toggle("active", button.dataset.page === pageName);
   });
-
   getElement("adDetails")?.classList.remove("active");
-
   if (pageName === "home") loadAdvertisements();
   if (pageName === "saved") renderSavedFeed();
   if (pageName === "profile") refreshUser();
@@ -128,22 +120,15 @@ function showAuthTab(type) {
   getElement("signupTab")?.classList.toggle("active", type === "signup");
 }
 
-getElement("loginTab")?.addEventListener("click", () => {
-  showAuthTab("login");
-});
-
-getElement("signupTab")?.addEventListener("click", () => {
-  showAuthTab("signup");
-});
+getElement("loginTab")?.addEventListener("click", () => { showAuthTab("login"); });
+getElement("signupTab")?.addEventListener("click", () => { showAuthTab("signup"); });
 
 getElement("authBackBtn")?.addEventListener("click", () => {
   getElement("authPage")?.classList.remove("active");
   showPage("profile");
 });
 
-getElement("profileAuthBtn")?.addEventListener("click", () => {
-  showAuth("login");
-});
+getElement("profileAuthBtn")?.addEventListener("click", () => { showAuth("login"); });
 
 getElement("signupForm")?.addEventListener("submit", async event => {
   event.preventDefault();
@@ -159,16 +144,11 @@ getElement("signupForm")?.addEventListener("submit", async event => {
   button.disabled = true;
   button.textContent = "Creating account...";
   const { data, error } = await advertiserDB.auth.signUp({
-    email,
-    password,
-    options: { data: { full_name: name } }
+    email, password, options: { data: { full_name: name } }
   });
   button.disabled = false;
   button.textContent = "Create account";
-  if (error) {
-    showMessage("signupMessage", error.message, true);
-    return;
-  }
+  if (error) { showMessage("signupMessage", error.message, true); return; }
   if (data.session) {
     showMessage("signupMessage", "Account created successfully!");
     await refreshUser();
@@ -188,10 +168,7 @@ getElement("loginForm")?.addEventListener("submit", async event => {
   const { error } = await advertiserDB.auth.signInWithPassword({ email, password });
   button.disabled = false;
   button.textContent = "Login";
-  if (error) {
-    showMessage("loginMessage", error.message, true);
-    return;
-  }
+  if (error) { showMessage("loginMessage", error.message, true); return; }
   showMessage("loginMessage", "Login successful!");
   await refreshUser();
   getElement("authPage").classList.remove("active");
@@ -201,11 +178,9 @@ getElement("loginForm")?.addEventListener("submit", async event => {
 async function refreshUser() {
   const { data, error } = await advertiserDB.auth.getUser();
   currentUser = error ? null : data.user;
-  getElement("profileName").textContent =
-    currentUser?.user_metadata?.full_name || "Welcome to ADVERTISER";
+  getElement("profileName").textContent = currentUser?.user_metadata?.full_name || "Welcome to ADVERTISER";
   getElement("profileEmail").textContent = currentUser?.email || "";
-  getElement("profileAuthBtn").textContent =
-    currentUser ? "Account logged in" : "Login / Sign up";
+  getElement("profileAuthBtn").textContent = currentUser ? "Account logged in" : "Login / Sign up";
   getElement("logoutBtn").style.display = currentUser ? "block" : "none";
   return currentUser;
 }
@@ -218,23 +193,15 @@ getElement("logoutBtn")?.addEventListener("click", async () => {
   showPage("home");
 });
 
-advertiserDB.auth.onAuthStateChange(() => {
-  setTimeout(refreshUser, 0);
-});
+advertiserDB.auth.onAuthStateChange(() => { setTimeout(refreshUser, 0); });
 
 // ==========================================
 // LOAD CATEGORIES
 // ==========================================
 
 async function loadCategories() {
-  const { data, error } = await advertiserDB
-    .from("categories")
-    .select("*")
-    .order("name");
-  if (error) {
-    console.error("Category error:", error.message);
-    return;
-  }
+  const { data, error } = await advertiserDB.from("categories").select("*").order("name");
+  if (error) { console.error("Category error:", error.message); return; }
   categories = data || [];
   renderCategories();
   renderUploadCategories();
@@ -270,14 +237,14 @@ function selectCategory(categoryId) {
 }
 
 // ==========================================
-// STORAGE - THUMBNAIL UPLOAD
+// STORAGE - THUMBNAIL UPLOAD - 2 MB LIMIT
 // ==========================================
 
 async function uploadThumbnail(file) {
   if (!currentUser) throw new Error("Please log in before publishing.");
   const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
   if (!allowedTypes.includes(file.type)) throw new Error("Only JPG, PNG and WebP thumbnails are allowed.");
-  if (file.size > 1024 * 1024) throw new Error("Your thumbnail must not exceed 1 MB.");
+  if (file.size > MAX_THUMBNAIL_BYTES) throw new Error("Your thumbnail must not exceed 2 MB.");
   const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
   const filePath = currentUser.id + "/" + crypto.randomUUID() + "." + extension;
   const { error } = await advertiserDB.storage.from(STORAGE_BUCKET).upload(filePath, file, {
@@ -309,8 +276,8 @@ getElement("adThumbnail")?.addEventListener("change", event => {
     event.target.value = "";
     return;
   }
-  if (file.size > 1024 * 1024) {
-    showMessage("uploadMessage", "Image must not exceed 1 MB.", true);
+  if (file.size > MAX_THUMBNAIL_BYTES) {
+    showMessage("uploadMessage", "Image must not exceed 2 MB.", true);
     event.target.value = "";
     return;
   }
@@ -327,7 +294,6 @@ getElement("adThumbnail")?.addEventListener("change", event => {
 getElement("advertisementForm")?.addEventListener("submit", async event => {
   event.preventDefault();
   if (!currentUser) { showAuth("login"); return; }
-
   const type = getElement("adType").value;
   const title = getElement("adTitle").value.trim();
   const description = getElement("adDescription").value.trim();
@@ -339,7 +305,6 @@ getElement("advertisementForm")?.addEventListener("submit", async event => {
   const buttonTextSelect = getElement("adButtonText")?.value || "Visit Website";
   const buttonTextCustom = getElement("adButtonTextCustom")?.value.trim() || "";
   const buttonText = buttonTextCustom || buttonTextSelect;
-
   if (!type || !title || !description || !file || !externalURL) {
     showMessage("uploadMessage", "Please complete all required fields.", true);
     return;
@@ -348,12 +313,10 @@ getElement("advertisementForm")?.addEventListener("submit", async event => {
     showMessage("uploadMessage", "Enter a valid external link beginning with http:// or https://.", true);
     return;
   }
-
   const button = getElement("publishAdBtn");
   button.disabled = true;
   button.textContent = "Publishing...";
   let uploadedPath = null;
-
   try {
     uploadedPath = await uploadThumbnail(file);
     const advertisement = {
@@ -393,11 +356,7 @@ getElement("advertisementForm")?.addEventListener("submit", async event => {
 // ==========================================
 
 async function loadAdvertisements() {
-  const { data, error } = await advertiserDB
-    .from("advertisements")
-    .select("*")
-    .eq("status", "approved")
-    .order("created_at", { ascending: false });
+  const { data, error } = await advertiserDB.from("advertisements").select("*").eq("status", "approved").order("created_at", { ascending: false });
   if (error) {
     console.error("Advertisement error:", error.message);
     getElement("advertisementFeed").innerHTML = '<p class="empty-message">Could not load advertisements.</p>';
@@ -494,7 +453,6 @@ async function openAdvertisement(ad) {
   getElement("detailPrice").textContent = formatPrice(ad.price);
   getElement("detailDescription").textContent = ad.description || "";
   getElement("detailLocation").textContent = ad.location || "";
-  // The real button text from the advertiser
   getElement("mainAdAction").textContent = getButtonText(ad);
   const isSaved = getSavedIds().includes(String(ad.id));
   getElement("saveAdBtn").textContent = isSaved ? "Unsave advertisement" : "Save advertisement";
