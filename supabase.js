@@ -19,6 +19,19 @@ let selectedAd = null;
 let activeCategory = "all";
 let currentSearch = "";
 
+// Saved ads are stored on this device for now
+// so Saved works without a new database table yet.
+function getSavedIds() {
+  try {
+    return JSON.parse(localStorage.getItem("advertiser_saved_ids") || "[]");
+  } catch {
+    return [];
+  }
+}
+function setSavedIds(ids) {
+  localStorage.setItem("advertiser_saved_ids", JSON.stringify(ids));
+}
+
 // ==========================================
 // GENERAL HELPERS
 // ==========================================
@@ -28,7 +41,6 @@ const getElement = (id) => document.getElementById(id);
 function showMessage(id, message, isError = false) {
   const element = getElement(id);
   if (!element) return;
-
   element.textContent = message;
   element.style.color = isError ? "#d93025" : "#16803c";
 }
@@ -37,7 +49,6 @@ function formatPrice(price) {
   if (price === null || price === undefined || price === "") {
     return "Contact for price";
   }
-
   return "₦" + Number(price).toLocaleString("en-NG");
 }
 
@@ -58,6 +69,10 @@ function validExternalURL(value) {
   } catch {
     return false;
   }
+}
+
+function getButtonText(ad) {
+  return (ad && ad.button_text ? String(ad.button_text).trim() : "") || "Visit Website";
 }
 
 // ==========================================
@@ -82,6 +97,7 @@ function showPage(pageName) {
   getElement("adDetails")?.classList.remove("active");
 
   if (pageName === "home") loadAdvertisements();
+  if (pageName === "saved") renderSavedFeed();
   if (pageName === "profile") refreshUser();
   if (pageName === "upload" && !currentUser) showAuth("login");
 }
@@ -99,7 +115,6 @@ document.querySelectorAll(".nav-btn").forEach(button => {
 function showAuth(type = "login") {
   const page = getElement("authPage");
   if (!page) return;
-
   page.classList.add("active");
   showAuthTab(type);
 }
@@ -107,10 +122,8 @@ function showAuth(type = "login") {
 function showAuthTab(type) {
   const loginForm = getElement("loginForm");
   const signupForm = getElement("signupForm");
-
   loginForm?.classList.toggle("active", type === "login");
   signupForm?.classList.toggle("active", type === "signup");
-
   getElement("loginTab")?.classList.toggle("active", type === "login");
   getElement("signupTab")?.classList.toggle("active", type === "signup");
 }
@@ -129,79 +142,57 @@ getElement("authBackBtn")?.addEventListener("click", () => {
 });
 
 getElement("profileAuthBtn")?.addEventListener("click", () => {
-  showAuth(currentUser ? "login" : "login");
+  showAuth("login");
 });
 
 getElement("signupForm")?.addEventListener("submit", async event => {
   event.preventDefault();
-
   const name = getElement("signupName").value.trim();
   const email = getElement("signupEmail").value.trim();
   const password = getElement("signupPassword").value;
   const confirmPassword = getElement("signupConfirmPassword").value;
-
   if (password !== confirmPassword) {
     showMessage("signupMessage", "Passwords do not match.", true);
     return;
   }
-
   const button = getElement("signupSubmit");
   button.disabled = true;
   button.textContent = "Creating account...";
-
   const { data, error } = await advertiserDB.auth.signUp({
     email,
     password,
-    options: {
-      data: { full_name: name }
-    }
+    options: { data: { full_name: name } }
   });
-
   button.disabled = false;
   button.textContent = "Create account";
-
   if (error) {
     showMessage("signupMessage", error.message, true);
     return;
   }
-
   if (data.session) {
     showMessage("signupMessage", "Account created successfully!");
     await refreshUser();
     getElement("authPage").classList.remove("active");
   } else {
-    showMessage(
-      "signupMessage",
-      "Account created. Check your email if confirmation is required."
-    );
+    showMessage("signupMessage", "Account created. Check your email if confirmation is required.");
   }
 });
 
 getElement("loginForm")?.addEventListener("submit", async event => {
   event.preventDefault();
-
   const email = getElement("loginEmail").value.trim();
   const password = getElement("loginPassword").value;
-
   const button = getElement("loginSubmit");
   button.disabled = true;
   button.textContent = "Logging in...";
-
-  const { error } = await advertiserDB.auth.signInWithPassword({
-    email,
-    password
-  });
-
+  const { error } = await advertiserDB.auth.signInWithPassword({ email, password });
   button.disabled = false;
   button.textContent = "Login";
-
   if (error) {
     showMessage("loginMessage", error.message, true);
     return;
   }
-
   showMessage("loginMessage", "Login successful!");
-
   await refreshUser();
   getElement("authPage").classList.remove("active");
   showPage("home");
@@ -209,32 +200,19 @@ getElement("loginForm")?.addEventListener("submit", async event => {
 
 async function refreshUser() {
   const { data, error } = await advertiserDB.auth.getUser();
-
   currentUser = error ? null : data.user;
-
   getElement("profileName").textContent =
     currentUser?.user_metadata?.full_name || "Welcome to ADVERTISER";
-
-  getElement("profileEmail").textContent =
-    currentUser?.email || "";
-
+  getElement("profileEmail").textContent = currentUser?.email || "";
   getElement("profileAuthBtn").textContent =
     currentUser ? "Account logged in" : "Login / Sign up";
-
-  getElement("logoutBtn").style.display =
-    currentUser ? "block" : "none";
-
+  getElement("logoutBtn").style.display = currentUser ? "block" : "none";
   return currentUser;
 }
 
 getElement("logoutBtn")?.addEventListener("click", async () => {
   const { error } = await advertiserDB.auth.signOut();
-
-  if (error) {
-    alert(error.message);
-    return;
-  }
-
+  if (error) { alert(error.message); return; }
   currentUser = null;
   await refreshUser();
   showPage("home");
@@ -253,12 +231,10 @@ async function loadCategories() {
     .from("categories")
     .select("*")
     .order("name");
-
   if (error) {
     console.error("Category error:", error.message);
     return;
   }
-
   categories = data || [];
   renderCategories();
   renderUploadCategories();
@@ -267,26 +243,17 @@ async function loadCategories() {
 function renderCategories() {
   const container = getElement("categoryList");
   if (!container) return;
-
   container.innerHTML = "";
-
   const allButton = document.createElement("button");
-  allButton.className =
-    "category-item" + (activeCategory === "all" ? " active" : "");
+  allButton.className = "category-item" + (activeCategory === "all" ? " active" : "");
   allButton.textContent = "All";
   allButton.onclick = () => selectCategory("all");
   container.appendChild(allButton);
-
   categories.forEach(category => {
     const button = document.createElement("button");
-
-    button.className =
-      "category-item" +
-      (activeCategory === String(category.id) ? " active" : "");
-
+    button.className = "category-item" + (activeCategory === String(category.id) ? " active" : "");
     button.textContent = category.name;
     button.onclick = () => selectCategory(String(category.id));
-
     container.appendChild(button);
   });
 }
@@ -294,9 +261,6 @@ function renderCategories() {
 function renderUploadCategories() {
   const select = getElement("adType");
   if (!select) return;
-
-  // Advertisement types are deliberately kept separate
-  // from database browsing categories.
 }
 
 function selectCategory(categoryId) {
@@ -310,59 +274,24 @@ function selectCategory(categoryId) {
 // ==========================================
 
 async function uploadThumbnail(file) {
-  if (!currentUser) {
-    throw new Error("Please log in before publishing.");
-  }
-
-  const allowedTypes = [
-    "image/jpeg",
-    "image/png",
-    "image/webp"
-  ];
-
-  if (!allowedTypes.includes(file.type)) {
-    throw new Error("Only JPG, PNG and WebP thumbnails are allowed.");
-  }
-
-  if (file.size > 1024 * 1024) {
-    throw new Error("Your thumbnail must not exceed 1 MB.");
-  }
-
-  const extension = file.type === "image/png"
-    ? "png"
-    : file.type === "image/webp"
-      ? "webp"
-      : "jpg";
-
-  const filePath =
-    currentUser.id + "/" + crypto.randomUUID() + "." + extension;
-
-  const { error } = await advertiserDB.storage
-    .from(STORAGE_BUCKET)
-    .upload(filePath, file, {
-      contentType: file.type,
-      upsert: false
-    });
-
-  if (error) {
-    throw new Error("Thumbnail upload failed: " + error.message);
-  }
-
+  if (!currentUser) throw new Error("Please log in before publishing.");
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+  if (!allowedTypes.includes(file.type)) throw new Error("Only JPG, PNG and WebP thumbnails are allowed.");
+  if (file.size > 1024 * 1024) throw new Error("Your thumbnail must not exceed 1 MB.");
+  const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+  const filePath = currentUser.id + "/" + crypto.randomUUID() + "." + extension;
+  const { error } = await advertiserDB.storage.from(STORAGE_BUCKET).upload(filePath, file, {
+    contentType: file.type,
+    upsert: false
+  });
+  if (error) throw new Error("Thumbnail upload failed: " + error.message);
   return filePath;
 }
 
 async function getThumbnailURL(path) {
   if (!path) return "";
-
-  const { data, error } = await advertiserDB.storage
-    .from(STORAGE_BUCKET)
-    .createSignedUrl(path, 3600);
-
-  if (error) {
-    console.error("Thumbnail URL error:", error.message);
-    return "";
-  }
-
+  const { data, error } = await advertiserDB.storage.from(STORAGE_BUCKET).createSignedUrl(path, 3600);
+  if (error) { console.error("Thumbnail URL error:", error.message); return ""; }
   return data.signedUrl;
 }
 
@@ -373,27 +302,21 @@ async function getThumbnailURL(path) {
 getElement("adThumbnail")?.addEventListener("change", event => {
   const file = event.target.files[0];
   const preview = getElement("thumbnailPreview");
-
   preview.innerHTML = "";
-
   if (!file) return;
-
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
     showMessage("uploadMessage", "Choose a JPG, PNG or WebP image.", true);
     event.target.value = "";
     return;
   }
-
   if (file.size > 1024 * 1024) {
     showMessage("uploadMessage", "Image must not exceed 1 MB.", true);
     event.target.value = "";
     return;
   }
-
   const image = document.createElement("img");
   image.alt = "Thumbnail preview";
   image.src = URL.createObjectURL(file);
-
   preview.appendChild(image);
 });
 
@@ -403,11 +326,7 @@ getElement("adThumbnail")?.addEventListener("change", event => {
 
 getElement("advertisementForm")?.addEventListener("submit", async event => {
   event.preventDefault();
-
-  if (!currentUser) {
-    showAuth("login");
-    return;
-  }
+  if (!currentUser) { showAuth("login"); return; }
 
   const type = getElement("adType").value;
   const title = getElement("adTitle").value.trim();
@@ -417,12 +336,14 @@ getElement("advertisementForm")?.addEventListener("submit", async event => {
   const priceValue = getElement("adPrice").value;
   const location = getElement("adLocation").value.trim();
   const contact = getElement("adContact").value.trim();
+  const buttonTextSelect = getElement("adButtonText")?.value || "Visit Website";
+  const buttonTextCustom = getElement("adButtonTextCustom")?.value.trim() || "";
+  const buttonText = buttonTextCustom || buttonTextSelect;
 
   if (!type || !title || !description || !file || !externalURL) {
     showMessage("uploadMessage", "Please complete all required fields.", true);
     return;
   }
-
   if (!validExternalURL(externalURL)) {
     showMessage("uploadMessage", "Enter a valid external link beginning with http:// or https://.", true);
     return;
@@ -431,12 +352,10 @@ getElement("advertisementForm")?.addEventListener("submit", async event => {
   const button = getElement("publishAdBtn");
   button.disabled = true;
   button.textContent = "Publishing...";
-
   let uploadedPath = null;
 
   try {
     uploadedPath = await uploadThumbnail(file);
-
     const advertisement = {
       user_id: currentUser.id,
       title,
@@ -444,32 +363,22 @@ getElement("advertisementForm")?.addEventListener("submit", async event => {
       ad_type: type,
       image_url: uploadedPath,
       external_url: externalURL,
+      button_text: buttonText,
       price: priceValue === "" ? null : Number(priceValue),
       location: location || null,
       contact_info: contact || null,
       status: "approved"
     };
-
-    const { error } = await advertiserDB
-      .from("advertisements")
-      .insert(advertisement);
-
+    const { error } = await advertiserDB.from("advertisements").insert(advertisement);
     if (error) {
-      await advertiserDB.storage
-        .from(STORAGE_BUCKET)
-        .remove([uploadedPath]);
-
+      await advertiserDB.storage.from(STORAGE_BUCKET).remove([uploadedPath]);
       throw error;
     }
-
     showMessage("uploadMessage", "Your advertisement has been published!");
-
     getElement("advertisementForm").reset();
     getElement("thumbnailPreview").innerHTML = "";
-
     await loadAdvertisements();
     showPage("home");
-
   } catch (error) {
     console.error("Publishing error:", error);
     showMessage("uploadMessage", error.message || "Could not publish advertisement.", true);
@@ -489,14 +398,11 @@ async function loadAdvertisements() {
     .select("*")
     .eq("status", "approved")
     .order("created_at", { ascending: false });
-
   if (error) {
     console.error("Advertisement error:", error.message);
-    getElement("advertisementFeed").innerHTML =
-      '<p class="empty-message">Could not load advertisements.</p>';
+    getElement("advertisementFeed").innerHTML = '<p class="empty-message">Could not load advertisements.</p>';
     return;
   }
-
   advertisements = data || [];
   renderAdvertisementFeed();
 }
@@ -504,58 +410,73 @@ async function loadAdvertisements() {
 async function renderAdvertisementFeed() {
   const container = getElement("advertisementFeed");
   if (!container) return;
-
   let results = advertisements.filter(ad => {
-    const matchesCategory =
-      activeCategory === "all" ||
-      String(ad.category_id) === activeCategory;
-
-    const searchText = (
-      (ad.title || "") + " " +
-      (ad.description || "") + " " +
-      (ad.ad_type || "") + " " +
-      (ad.location || "")
-    ).toLowerCase();
-
+    const matchesCategory = activeCategory === "all" || String(ad.category_id) === activeCategory;
+    const searchText = ((ad.title || "") + " " + (ad.description || "") + " " + (ad.ad_type || "") + " " + (ad.location || "")).toLowerCase();
     const matchesSearch = searchText.includes(currentSearch.toLowerCase());
-
     return matchesCategory && matchesSearch;
   });
-
   container.innerHTML = "";
-
   if (!results.length) {
-    container.innerHTML =
-      '<p class="empty-message">No advertisements found yet.</p>';
+    container.innerHTML = '<p class="empty-message">No advertisements found yet.</p>';
     return;
   }
-
   for (const ad of results) {
     const imageURL = await getThumbnailURL(ad.image_url);
-
     const card = document.createElement("article");
     card.className = "ad-card";
-
     const image = document.createElement("img");
     image.src = imageURL;
     image.alt = ad.title || "Advertisement thumbnail";
     image.loading = "lazy";
-
     const content = document.createElement("div");
     content.className = "ad-card-content";
-
     const title = document.createElement("h3");
     title.textContent = ad.title;
-
     const type = document.createElement("p");
     type.textContent = ad.ad_type || "Advertisement";
-
     const price = document.createElement("p");
     price.textContent = formatPrice(ad.price);
-
     content.append(type, title, price);
     card.append(image, content);
+    card.addEventListener("click", () => openAdvertisement(ad));
+    container.appendChild(card);
+  }
+}
 
+// ==========================================
+// SAVED ADVERTISEMENTS
+// ==========================================
+
+async function renderSavedFeed() {
+  const container = getElement("savedResults");
+  if (!container) return;
+  const savedIds = getSavedIds();
+  if (!advertisements.length) await loadAdvertisements();
+  const savedAds = advertisements.filter(ad => savedIds.includes(String(ad.id)));
+  container.innerHTML = "";
+  if (!savedAds.length) {
+    container.innerHTML = '<p class="empty-message">No saved advertisements yet. Tap Save on any ad to keep it here.</p>';
+    return;
+  }
+  for (const ad of savedAds) {
+    const imageURL = await getThumbnailURL(ad.image_url);
+    const card = document.createElement("article");
+    card.className = "ad-card";
+    const image = document.createElement("img");
+    image.src = imageURL;
+    image.alt = ad.title || "Advertisement thumbnail";
+    image.loading = "lazy";
+    const content = document.createElement("div");
+    content.className = "ad-card-content";
+    const title = document.createElement("h3");
+    title.textContent = ad.title;
+    const type = document.createElement("p");
+    type.textContent = ad.ad_type || "Advertisement";
+    const price = document.createElement("p");
+    price.textContent = formatPrice(ad.price);
+    content.append(type, title, price);
+    card.append(image, content);
     card.addEventListener("click", () => openAdvertisement(ad));
     container.appendChild(card);
   }
@@ -567,16 +488,16 @@ async function renderAdvertisementFeed() {
 
 async function openAdvertisement(ad) {
   selectedAd = ad;
-
-  getElement("detailImage").src =
-    await getThumbnailURL(ad.image_url);
-
+  getElement("detailImage").src = await getThumbnailURL(ad.image_url);
   getElement("detailCategory").textContent = ad.ad_type || "";
   getElement("detailTitle").textContent = ad.title || "";
   getElement("detailPrice").textContent = formatPrice(ad.price);
   getElement("detailDescription").textContent = ad.description || "";
   getElement("detailLocation").textContent = ad.location || "";
-
+  // The real button text from the advertiser
+  getElement("mainAdAction").textContent = getButtonText(ad);
+  const isSaved = getSavedIds().includes(String(ad.id));
+  getElement("saveAdBtn").textContent = isSaved ? "Unsave advertisement" : "Save advertisement";
   getElement("adDetails").classList.add("active");
 }
 
@@ -586,33 +507,37 @@ getElement("closeDetails")?.addEventListener("click", () => {
 
 getElement("mainAdAction")?.addEventListener("click", () => {
   if (!selectedAd || !validExternalURL(selectedAd.external_url)) return;
-
   window.open(selectedAd.external_url, "_blank", "noopener,noreferrer");
 });
 
 getElement("shareAdBtn")?.addEventListener("click", async () => {
   if (!selectedAd) return;
-
-  const shareData = {
-    title: selectedAd.title,
-    text: selectedAd.description,
-    url: selectedAd.external_url
-  };
-
+  const shareData = { title: selectedAd.title, text: selectedAd.description, url: selectedAd.external_url };
   if (navigator.share) {
-    try {
-      await navigator.share(shareData);
-    } catch (error) {
-      if (error.name !== "AbortError") console.error(error);
-    }
+    try { await navigator.share(shareData); }
+    catch (error) { if (error.name !== "AbortError") console.error(error); }
   } else {
     await navigator.clipboard.writeText(selectedAd.external_url);
     alert("Advertisement link copied.");
   }
 });
 
+getElement("saveAdBtn")?.addEventListener("click", () => {
+  if (!selectedAd) return;
+  let savedIds = getSavedIds();
+  const id = String(selectedAd.id);
+  if (savedIds.includes(id)) {
+    savedIds = savedIds.filter(savedId => savedId !== id);
+    getElement("saveAdBtn").textContent = "Save advertisement";
+  } else {
+    savedIds.push(id);
+    getElement("saveAdBtn").textContent = "Unsave advertisement";
+  }
+  setSavedIds(savedIds);
+});
+
 // ==========================================
-// SEARCH
+// SEARCH - Home search only
 // ==========================================
 
 function runSearch(value) {
@@ -627,19 +552,12 @@ getElement("homeSearchBtn")?.addEventListener("click", () => {
 });
 
 getElement("homeSearch")?.addEventListener("keydown", event => {
-  if (event.key === "Enter") {
-    runSearch(event.target.value);
-  }
-});
-
-getElement("searchSubmit")?.addEventListener("click", () => {
-  runSearch(getElement("searchInput").value);
-  showPage("home");
+  if (event.key === "Enter") runSearch(event.target.value);
 });
 
 getElement("headerSearchBtn")?.addEventListener("click", () => {
-  showPage("search");
-  getElement("searchInput")?.focus();
+  showPage("home");
+  getElement("homeSearch")?.focus();
 });
 
 // ==========================================
@@ -647,11 +565,7 @@ getElement("headerSearchBtn")?.addEventListener("click", () => {
 // ==========================================
 
 getElement("boostInfoBtn")?.addEventListener("click", () => {
-  alert(
-    "Paid advertisement promotion is coming soon. " +
-    "You will be able to pay securely through Paystack " +
-    "to increase your advertisement visibility."
-  );
+  alert("Paid advertisement promotion is coming soon. You will be able to pay securely through Paystack to increase your advertisement visibility.");
 });
 
 // ==========================================
@@ -663,7 +577,7 @@ getElement("myAdsBtn")?.addEventListener("click", () => {
 });
 
 getElement("savedAdsBtn")?.addEventListener("click", () => {
-  alert("Saved advertisements are coming next.");
+  showPage("saved");
 });
 
 getElement("premiumBtn")?.addEventListener("click", () => {
@@ -680,10 +594,6 @@ getElement("settingsBtn")?.addEventListener("click", () => {
 
 getElement("helpBtn")?.addEventListener("click", () => {
   alert("Help and support is coming next.");
-});
-
-getElement("saveAdBtn")?.addEventListener("click", () => {
-  alert("Save advertisement functionality is coming next.");
 });
 
 getElement("reportAdBtn")?.addEventListener("click", () => {
