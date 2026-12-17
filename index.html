@@ -3,207 +3,257 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#102d59">
-  <meta name="description" content="ADVERTISER - Get Things Updated">
+  <meta name="theme-color" content="#ffffff">
   <title>ADVERTISER - Get Things Updated</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<header class="topbar">
-  <h1>ADVERTISER<span>.</span></h1>
-  <button class="notification" aria-label="Notifications">♧</button>
-</header>
-
-<section id="home" class="page active">
-  <div class="search-box">
-    <input id="homeSearch" type="search" placeholder="Search products, services, videos...">
-    <button id="homeSearchBtn">⌕</button>
-  </div>
-
-  <div class="category-list" id="categoryList">
-    <button class="category-btn selected" data-category="All">For You</button>
-  </div>
-
-  <h2 class="feed-heading">Discover</h2>
-  <p class="feed-subtitle">Explore products, services and opportunities.</p>
-  <p id="feedMessage" class="no-results">Loading advertisements...</p>
-  <div class="feed-grid" id="feedGrid"></div>
-  <p id="noResults" class="no-results" hidden>No advertisements found.</p>
-</section>
-
-<section id="search" class="page">
-  <h2>Search Advertisements</h2>
-  <div class="search-box">
-    <input id="searchPageInput" type="search" placeholder="What are you looking for?">
-    <button id="searchPageBtn">⌕</button>
-  </div>
-  <p>Search products, services, books, videos and more.</p>
-  <div id="searchResults" class="feed-grid"></div>
-</section>
-
-<section id="upload" class="page">
-  <h2>Create an Advertisement</h2>
-  <p>What would you like to advertise?</p>
-
-  <div class="upload-options">
-    <button>📦<span>Product</span></button>
-    <button>🛠️<span>Service</span></button>
-    <button>🎬<span>Video</span></button>
-    <button>🎵<span>Audio</span></button>
-    <button>📚<span>Book</span></button>
-    <button>➕<span>Other</span></button>
-  </div>
-
-  <p class="notice">Create an account to start advertising.</p>
-</section>
-
-<section id="profile" class="page">
-  <h2>My Profile</h2>
-
-  <div class="profile-card">
-    <div class="avatar">👤</div>
-    <h3 id="profileName">Your Account</h3>
-    <p id="profileEmail">Sign in to manage your advertisements.</p>
-    <button id="profileAuthBtn" onclick="showAuth('login')">Log In / Sign Up</button>
-  </div>
-
-  <div class="profile-menu">
-    <button>My Advertisements</button>
-    <button>Saved Advertisements</button>
-    <button>Notifications</button>
-    <button>Promote My Advertisement</button>
-    <button>Premium Membership</button>
-    <button>Payments</button>
-    <button>Settings</button>
-    <button>Help and Support</button>
-    <button>Privacy Policy</button>
-  </div>
-</section>
-
-<!-- LOGIN AND SIGNUP SCREEN -->
-
-<section id="authPage" class="auth-page">
-  <div class="auth-container">
-
-    <button id="authBackBtn" class="back-button" onclick="closeAuth()">← Back</button>
-
-    <div class="auth-logo">
-      <h1>ADVERTISER<span>.</span></h1>
-      <p>Get Things Updated</p>
+  <header class="topbar">
+    <a href="#" class="brand" onclick="showPage('home'); return false;">
+      ADVERTISER
+    </a>
+    <div class="header-actions">
+      <button id="headerSearchBtn" aria-label="Search">⌕</button>
     </div>
+  </header>
 
-    <div class="auth-tabs">
-      <button id="loginTab" class="auth-tab active" onclick="showAuth('login')">Log In</button>
-      <button id="signupTab" class="auth-tab" onclick="showAuth('signup')">Create Account</button>
-    </div>
+  <main id="app">
 
-    <!-- LOGIN FORM -->
+    <!-- HOME FEED -->
+    <section id="homePage" class="page active">
+      <div class="welcome-section">
+        <h2>Discover something new</h2>
+        <p>Get Things Updated.</p>
+      </div>
 
-    <form id="loginForm" class="auth-form">
-      <h2>Welcome Back!</h2>
-      <p>Log in to your ADVERTISER account.</p>
+      <div class="search-box">
+        <input id="homeSearch" type="search"
+          placeholder="Search advertisements...">
+        <button id="homeSearchBtn">Search</button>
+      </div>
 
-      <label for="loginEmail">Email Address</label>
-      <input id="loginEmail" type="email" placeholder="Enter your email" required>
+      <div id="categoryList" class="category-list"></div>
 
-      <label for="loginPassword">Password</label>
-      <input id="loginPassword" type="password" placeholder="Enter your password" required>
+      <div class="feed-heading">
+        <h3>Explore advertisements</h3>
+      </div>
 
-      <button type="submit" id="loginSubmit">Log In</button>
-      <p id="loginMessage" class="auth-message"></p>
+      <div id="advertisementFeed" class="ad-grid">
+        <p class="loading-text">Loading advertisements...</p>
+      </div>
+    </section>
 
-      <p class="auth-switch">
-        Don't have an account?
-        <button type="button" onclick="showAuth('signup')">Sign Up</button>
-      </p>
-    </form>
+    <!-- SEARCH PAGE -->
+    <section id="searchPage" class="page">
+      <h2>Search</h2>
+      <p>Find products, services, videos, books and more.</p>
 
-    <!-- SIGNUP FORM -->
+      <div class="search-box">
+        <input id="searchInput" type="search"
+          placeholder="What are you looking for?">
+        <button id="searchSubmit">Search</button>
+      </div>
 
-    <form id="signupForm" class="auth-form" hidden>
-      <h2>Create Your Account</h2>
-      <p>Join ADVERTISER and start discovering opportunities.</p>
+      <div id="searchResults" class="ad-grid"></div>
+    </section>
 
-      <label for="signupName">Full Name</label>
-      <input id="signupName" type="text" placeholder="Enter your full name" required>
+    <!-- UPLOAD PAGE -->
+    <section id="uploadPage" class="page">
+      <div class="page-heading">
+        <h2>Create advertisement</h2>
+        <p>Promote your product, service or content.</p>
+      </div>
 
-      <label for="signupEmail">Email Address</label>
-      <input id="signupEmail" type="email" placeholder="Enter your email" required>
+      <form id="advertisementForm">
 
-      <label for="signupPassword">Password</label>
-      <input id="signupPassword" type="password" placeholder="Create a password" minlength="8" required>
+        <label for="adType">Advertisement type</label>
+        <select id="adType" required>
+          <option value="">Select advertisement type</option>
+          <option value="product">Product</option>
+          <option value="service">Service</option>
+          <option value="video">Video</option>
+          <option value="audio">Audio</option>
+          <option value="book">Book</option>
+          <option value="other">Other</option>
+        </select>
 
-      <label for="signupConfirmPassword">Confirm Password</label>
-      <input id="signupConfirmPassword" type="password" placeholder="Confirm your password" minlength="8" required>
+        <label for="adTitle">Name / Title</label>
+        <input id="adTitle" type="text"
+          placeholder="Enter advertisement title" required>
 
-      <button type="submit" id="signupSubmit">Create Account</button>
-      <p id="signupMessage" class="auth-message"></p>
+        <label for="adDescription">Description</label>
+        <textarea id="adDescription"
+          placeholder="Describe what you are advertising..."
+          rows="5" required></textarea>
 
-      <p class="auth-switch">
-        Already have an account?
-        <button type="button" onclick="showAuth('login')">Log In</button>
-      </p>
-    </form>
+        <label for="adThumbnail">Thumbnail image</label>
+        <input id="adThumbnail" type="file"
+          accept="image/jpeg,image/png,image/webp" required>
 
-    <!-- EMAIL VERIFICATION MESSAGE -->
+        <p class="form-hint">
+          Upload one thumbnail image. Maximum file size: 1 MB.
+        </p>
 
-    <div id="verificationMessage" hidden>
-      <h2>Verify Your Email</h2>
-      <p>We've submitted your registration. Check your email for a verification message before logging in.</p>
-      <button onclick="showAuth('login')">Continue to Login</button>
-    </div>
+        <div id="thumbnailPreview" class="thumbnail-preview"></div>
 
-  </div>
-</section>
+        <label for="externalUrl">Advertisement link</label>
+        <input id="externalUrl" type="url"
+          placeholder="https://..." required>
 
-<!-- ADVERTISEMENT DETAILS -->
+        <p class="form-hint">
+          Paste your TikTok, YouTube, website, shopping or other external link.
+        </p>
 
-<div id="adDetails" class="ad-details">
-  <button id="closeDetails" class="back-button">← Back to Feed</button>
+        <label for="adPrice">Price (optional)</label>
+        <input id="adPrice" type="number"
+          min="0" step="0.01" placeholder="Enter price">
 
-  <div id="detailImage" class="detail-image">📦</div>
+        <label for="adLocation">Location (optional)</label>
+        <input id="adLocation" type="text"
+          placeholder="City, state or country">
 
-  <div class="detail-content">
-    <span id="detailCategory"></span>
-    <h2 id="detailTitle"></h2>
-    <h3 id="detailPrice"></h3>
-    <p id="detailDescription"></p>
+        <label for="adContact">Contact information (optional)</label>
+        <input id="adContact" type="text"
+          placeholder="Phone number, email or contact details">
 
-    <div class="detail-information">
-      <p><strong>Contact:</strong> <span id="detailContact"></span></p>
-    </div>
+        <button type="submit" id="publishAdBtn" class="primary-btn">
+          Publish advertisement
+        </button>
 
-    <div class="detail-actions">
-      <button id="saveAdBtn">♡ Save Advertisement</button>
-      <button id="mainAdAction">Contact Advertiser</button>
-      <button id="shareAdBtn">Share</button>
-    </div>
-  </div>
-</div>
+        <p id="uploadMessage" class="form-message"></p>
+      </form>
 
-<!-- BOTTOM NAVIGATION -->
+      <div class="promotion-info">
+        <h3>Want more people to see your advert?</h3>
+        <p>
+          Publish normally for free, or pay to boost your advertisement
+          and receive additional visibility.
+        </p>
+        <button type="button" id="boostInfoBtn">
+          Learn about promotion
+        </button>
+      </div>
+    </section>
 
-<nav class="bottom-nav">
-  <button class="nav-btn active" data-page="home">
-    <span class="nav-icon">⌂</span><span>Home</span>
-  </button>
+    <!-- PROFILE PAGE -->
+    <section id="profilePage" class="page">
+      <div class="profile-header">
+        <div class="profile-avatar">A</div>
+        <h2 id="profileName">Welcome to ADVERTISER</h2>
+        <p id="profileEmail"></p>
+        <button id="profileAuthBtn" class="primary-btn">
+          Login / Sign up
+        </button>
+      </div>
 
-  <button class="nav-btn" data-page="search">
-    <span class="nav-icon">⌕</span><span>Search</span>
-  </button>
+      <div class="profile-menu">
+        <button id="myAdsBtn">My advertisements</button>
+        <button id="savedAdsBtn">Saved advertisements</button>
+        <button id="premiumBtn">Premium membership</button>
+        <button id="myPaymentsBtn">Payment history</button>
+        <button id="settingsBtn">Settings</button>
+        <button id="helpBtn">Help and support</button>
+        <button id="logoutBtn">Logout</button>
+      </div>
+    </section>
 
-  <button class="nav-btn" data-page="upload">
-    <span class="nav-icon">＋</span><span>Upload</span>
-  </button>
+    <!-- AUTHENTICATION PAGE -->
+    <section id="authPage" class="auth-page">
+      <div class="auth-container">
+        <button id="authBackBtn" type="button">← Back</button>
 
-  <button class="nav-btn" data-page="profile">
-    <span class="nav-icon">♙</span><span>Profile</span>
-  </button>
-</nav>
+        <h2>Welcome to ADVERTISER</h2>
+        <p>Sign in or create your account.</p>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase.js"></script>
+        <div class="auth-tabs">
+          <button type="button" id="loginTab">Login</button>
+          <button type="button" id="signupTab">Sign up</button>
+        </div>
 
+        <form id="loginForm" class="auth-form">
+          <h3>Login</h3>
+
+          <label for="loginEmail">Email</label>
+          <input id="loginEmail" type="email" required>
+
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" required>
+
+          <button type="submit" id="loginSubmit">Login</button>
+          <p id="loginMessage"></p>
+        </form>
+
+        <form id="signupForm" class="auth-form">
+          <h3>Create account</h3>
+
+          <label for="signupName">Full name</label>
+          <input id="signupName" type="text" required>
+
+          <label for="signupEmail">Email</label>
+          <input id="signupEmail" type="email" required>
+
+          <label for="signupPassword">Password</label>
+          <input id="signupPassword" type="password" minlength="6" required>
+
+          <label for="signupConfirmPassword">Confirm password</label>
+          <input id="signupConfirmPassword" type="password"
+            minlength="6" required>
+
+          <button type="submit" id="signupSubmit">Create account</button>
+          <p id="signupMessage"></p>
+        </form>
+
+        <div id="verificationMessage" hidden>
+          Check your email if confirmation is required.
+        </div>
+      </div>
+    </section>
+
+    <!-- ADVERTISEMENT DETAILS -->
+    <section id="adDetails" class="ad-details">
+      <button type="button" id="closeDetails">← Back</button>
+
+      <img id="detailImage" src="" alt="Advertisement thumbnail">
+
+      <p id="detailCategory"></p>
+      <h2 id="detailTitle"></h2>
+      <p id="detailPrice"></p>
+      <p id="detailDescription"></p>
+      <p id="detailLocation"></p>
+
+      <button type="button" id="saveAdBtn">Save advertisement</button>
+      <button type="button" id="mainAdAction">Visit advertisement link</button>
+      <button type="button" id="shareAdBtn">Share advertisement</button>
+      <button type="button" id="reportAdBtn">Report advertisement</button>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-page="home">
+      <span>⌂</span>
+      <small>Home</small>
+    </button>
+
+    <button class="nav-btn" data-page="search">
+      <span>⌕</span>
+      <small>Search</small>
+    </button>
+
+    <button class="nav-btn" data-page="upload">
+      <span>＋</span>
+      <small>Upload</small>
+    </button>
+
+    <button class="nav-btn" data-page="profile">
+      <span>♙</span>
+      <small>Profile</small>
+    </button>
+  </nav>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
 </body>
 </html>
