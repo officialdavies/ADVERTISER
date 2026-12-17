@@ -462,6 +462,7 @@ button {
   overflow-y: auto;
   background: white;
   padding: 18px;
+  padding-bottom: 90px;
 }
 
 .ad-details.active {
@@ -469,17 +470,28 @@ button {
 }
 
 .ad-details > button {
-  padding: 11px 14px;
-  margin: 8px 5px 8px 0;
+  display: block;
+  width: 100%;
+  padding: 13px 14px;
+  margin: 8px 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   background: white;
+  font-weight: bold;
+}
+
+.ad-details #closeDetails {
+  width: auto;
+  display: inline-block;
+  font-weight: normal;
 }
 
 .ad-details #mainAdAction {
   background: var(--primary);
   color: white;
   border-color: var(--primary);
+  font-size: 16px;
+  padding: 15px;
 }
 
 .ad-details img {
