@@ -19,7 +19,21 @@ const SUBS = {
   'Agriculture':['Crops','Livestock','Farm tools','Produce']
 };
 
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+/* Until the Supabase library loads, sb is an offline stand-in so buttons never crash */
+const offline = () => new Proxy(function () {}, { get: (t, k) => k === 'then' ? (res) => res({ data: null, error: { message: 'No connection yet. Please try again.' } }) : offline(), apply: () => offline() });
+let sb = offline();
+const LIB_URLS = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', 'https://unpkg.com/@supabase/supabase-js@2', 'https://cdnjs.cloudflare.com/ajax/libs/supabase-js/2.45.4/supabase.min.js'];
+function loadLib(i = 0) {
+  return new Promise((res, rej) => {
+    if (window.supabase) return res();
+    if (i >= LIB_URLS.length) return rej(new Error('lib'));
+    const s = document.createElement('script'); let done = false;
+    const next = () => { if (done) return; done = true; clearTimeout(t); loadLib(i + 1).then(res, rej); };
+    const t = setTimeout(next, 25000);
+    s.onload = () => { if (window.supabase) { done = true; clearTimeout(t); res(); } else next(); };
+    s.onerror = next; s.src = LIB_URLS[i]; document.head.appendChild(s);
+  });
+}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nativeOpen = window.open.bind(window);
@@ -81,7 +95,7 @@ function openLink(u) {
 window.open = u => { if (u) openLink(u); return null; };
 
 /* ---------- Navigation ---------- */
-const NEEDS_LOGIN = ['myAds', 'payments', 'upload', 'settings'];
+const NEEDS_LOGIN = ['myAds', 'payments', 'upload'];
 function sizeFeed() { // exactly 2 rows x 2 cards (4 ads) fill the screen, then scroll
   const f = $('advertisementFeed'), cs = getComputedStyle(f);
   const h = f.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
@@ -106,6 +120,7 @@ function go(p) {
 }
 addEventListener('resize', sizeFeed);
 document.addEventListener('click', e => {
+  if (e.target.closest('[data-retry]')) { start(); return; }
   const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); go(g.dataset.go); return; }
   const n = e.target.closest('.nav-btn'); if (n) { go(n.dataset.page); return; }
   if (e.target.closest('[data-close]')) { history.back(); return; }
@@ -297,21 +312,4 @@ $('reportAdBtn').onclick = async () => {
 $('deleteAdBtn').onclick = async () => {
   if (!confirm('Delete this advertisement permanently?')) return;
   if (cur.image_url) await sb.storage.from(STORAGE_BUCKET).remove([cur.image_url]);
-  const { error } = await sb.from('advertisements').delete().eq('id', cur.id).eq('user_id', user.id);
-  if (error) return toast(error.message);
-  toast('Deleted'); history.back(); loadMyAds(); loadAds();
-};
-$('boostAdBtn').onclick = async () => {
-  if (!confirm('Boost this advertisement for ₦1,000? Boosted ads are shown to more people.')) return;
-  const { error } = await sb.rpc('request_boost', { p_id: cur.id });
-  if (error) return toast(error.message);
-  cur.boost_status = 'requested'; $('boostAdBtn').hidden = true; toast('Boost requested. See Payment history.');
-};
-
-/* ---------- Upload ---------- */
-function thumbError(msg) { $('thumbError').textContent = msg || ''; }
-$('adThumbnail').onchange = e => {
-  const f = e.target.files[0]; $('thumbnailPreview').innerHTML = ''; thumbError('');
-  if (!f) return;
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) { thumbError('Choose a JPG, PNG or WebP image.'); e.target.value = ''; return; }
-  if (f.size > MAX_IMG_BYTES) { thumbError('This image is ' + (f.size / 1048576).toFixed(1) + ' MB. Image must not exceed 2 MB.'); e.target.value =
+  const { error } = await sb.from('advertisements').delete().eq('id', cur.id
