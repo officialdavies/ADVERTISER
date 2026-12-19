@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>ADVERTISER - Get Things Updated</title>
+<script>
+(function(){var t=localStorage.getItem('theme')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';})();
+</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a href="#" class="brand" data-go="home">ADVERTISER</a>
+  <button id="themeBtn" class="icon-btn" aria-label="Toggle theme">☾</button>
+</header>
+
+<main id="app">
+
+  <section id="homePage" class="page active">
+    <div class="home-head">
+      <div class="search-box">
+        <input id="homeSearch" type="search" placeholder="Search advertisements...">
+        <button id="homeSearchBtn">Search</button>
+      </div>
+      <div id="categoryList" class="chips"></div>
+      <div id="subList" class="chips sub" hidden></div>
+    </div>
+    <div id="advertisementFeed" class="ad-grid"><p class="loading-text">Loading advertisements...</p></div>
+  </section>
+
+  <section id="savedPage" class="page">
+    <h2 class="ph">Saved</h2>
+    <div id="savedResults" class="ad-grid"></div>
+  </section>
+
+  <section id="myAdsPage" class="page">
+    <button class="back" data-go="profile">← Back</button>
+    <h2 class="ph">My advertisements</h2>
+    <div id="myAdsResults" class="ad-grid"></div>
+  </section>
+
+  <section id="uploadPage" class="page">
+    <h2 class="ph">Create advertisement</h2>
+    <form id="advertisementForm">
+      <label for="adType">Advertisement type</label>
+      <select id="adType" required>
+        <option value="">Select type</option>
+        <option value="product">Product</option><option value="service">Service</option>
+        <option value="video">Video</option><option value="audio">Audio</option>
+        <option value="book">Book</option><option value="other">Other</option>
+      </select>
+      <label for="adCategory">Category</label>
+      <select id="adCategory" required><option value="">Select category</option></select>
+      <label for="adSub">Sub-category (optional)</label>
+      <select id="adSub"><option value="">None</option></select>
+      <label for="adTitle">Name / Title</label>
+      <input id="adTitle" type="text" required>
+      <label for="adDescription">Description</label>
+      <textarea id="adDescription" rows="5" required></textarea>
+      <label for="adThumbnail">Thumbnail image</label>
+      <input id="adThumbnail" type="file" accept="image/jpeg,image/png,image/webp" required>
+      <p id="thumbError" class="field-error"></p>
+      <p class="hint">JPG, PNG or WebP. Max 2 MB.</p>
+      <div id="thumbnailPreview" class="thumbnail-preview"></div>
+      <label for="externalUrl">Advertisement link</label>
+      <input id="externalUrl" type="url" placeholder="https://..." required>
+      <label for="adButtonText">Button text</label>
+      <select id="adButtonText">
+        <option>Visit Website</option><option>Watch Video</option><option>Download App</option>
+        <option>Get Book</option><option>Order Now</option><option>Shop Now</option>
+        <option>Learn More</option><option>Book Now</option><option>Listen Now</option><option>Contact Now</option>
+      </select>
+      <label for="adButtonTextCustom">Custom button text (optional)</label>
+      <input id="adButtonTextCustom" type="text" maxlength="24">
+      <label for="adPrice">Price in ₦ (optional)</label>
+      <input id="adPrice" type="number" min="0" step="0.01">
+      <label for="adLocation">Location (optional)</label>
+      <input id="adLocation" type="text">
+      <label for="adContact">Contact information (optional)</label>
+      <input id="adContact" type="text">
+      <div class="boost-box">
+        <label class="check"><input id="boostCheck" type="checkbox"> <span><b>Boost this advertisement – ₦1,000</b><br><small>Optional. Boosted ads are shown to more people. Each advertisement is boosted separately.</small></span></label>
+      </div>
+      <button type="submit" id="publishAdBtn" class="primary-btn">Publish advertisement</button>
+      <p id="uploadMessage" class="form-message"></p>
+    </form>
+  </section>
+
+  <section id="profilePage" class="page">
+    <div class="profile-header">
+      <div class="avatar-wrap">
+        <div id="profileAvatar" class="profile-avatar">A</div>
+        <button id="avatarEdit" class="avatar-edit" aria-label="Change photo">✎</button>
+        <input id="avatarInput" type="file" accept="image/*" hidden>
+      </div>
+      <h2 id="profileName">Welcome to ADVERTISER</h2>
+      <p id="profileEmail"></p>
+      <button id="profileAuthBtn" class="primary-btn">Login / Sign up</button>
+    </div>
+    <div class="menu">
+      <button data-go="myAds">My advertisements</button>
+      <button data-go="saved">Saved advertisements</button>
+      <button data-go="premium">Premium membership</button>
+      <button data-go="payments">Payment history</button>
+      <button data-go="settings">Settings</button>
+      <button data-go="help">Help and support</button>
+      <button id="logoutBtn">Logout</button>
+    </div>
+  </section>
+
+  <section id="settingsPage" class="page">
+    <button class="back" data-go="profile">← Back</button>
+    <h2 class="ph">Settings</h2>
+    <div class="card-box">
+      <h3>Appearance</h3>
+      <label for="themeSelect">Theme</label>
+      <select id="themeSelect"><option value="system">Follow phone</option><option value="light">Light</option><option value="dark">Dark</option></select>
+    </div>
+    <div class="card-box account-only">
+      <h3>Profile</h3>
+      <button id="changePhotoBtn" type="button" class="ghost-btn">Change profile picture</button>
+      <form id="settingsForm">
+        <label for="settingsName">Full name</label>
+        <input id="settingsName" type="text" required>
+        <button type="submit" class="primary-btn">Save name</button>
+      </form>
+    </div>
+    <div class="card-box account-only">
+      <h3>Security</h3>
+      <form id="passwordForm">
+        <label for="newPassword">New password</label>
+        <input id="newPassword" type="password" minlength="6" required>
+        <button type="submit" class="primary-btn">Change password</button>
+      </form>
+    </div>
+    <div class="card-box account-only">
+      <h3>Data</h3>
+      <button id="clearSavedBtn" type="button" class="ghost-btn">Clear saved advertisements</button>
+    </div>
+    <div class="card-box">
+      <h3>About</h3>
+      <p class="hint">ADVERTISER v1.1.0</p>
+      <button id="shareAppBtn" type="button" class="ghost-btn">Share app</button>
+      <button data-go="help" type="button" class="ghost-btn">Help and support</button>
+    </div>
+    <button id="settingsLogoutBtn" class="ghost-btn danger account-only">Logout</button>
+  </section>
+
+  <section id="premiumPage" class="page">
+    <button class="back" data-go="profile">← Back</button>
+    <h2 class="ph">Premium membership</h2>
+    <div class="card-box">
+      <h3>Boost your advertisements</h3>
+      <p>Get more viewers by boosting any advertisement for ₦1,000. It is optional and paid per advertisement.</p>
+      <p class="hint">Online payment and full Premium plans are coming in a future update.</p>
+      <button data-go="upload" class="primary-btn">Create an advertisement</button>
+    </div>
+  </section>
+
+  <section id="paymentsPage" class="page">
+    <button class="back" data-go="profile">← Back</button>
+    <h2 class="ph">Payment history</h2>
+    <div id="paymentsList"></div>
+  </section>
+
+  <section id="helpPage" class="page">
+    <button class="back" data-go="profile">← Back</button>
+    <h2 class="ph">Help and support</h2>
+    <div class="card-box help">
+      <p><b>Publish:</b> Upload → fill the form → Publish. Your ad goes live immediately.</p>
+      <p><b>Boost:</b> Tick the boost option when publishing, or open one of your ads and tap Boost.</p>
+      <p><b>Delete:</b> Profile → My advertisements → open the ad → Delete.</p>
+      <p><b>Save:</b> Open any ad → Save advertisement.</p>
+      <p><b>Profile picture:</b> Profile → tap your picture.</p>
+      <p><a id="supportLink" href="#">Contact support</a></p>
+    </div>
+  </section>
+
+</main>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-page="home"><span>⌂</span><small>Home</small></button>
+  <button class="nav-btn" data-page="saved"><span>♡</span><small>Saved</small></button>
+  <button class="nav-btn" data-page="upload"><span>＋</span><small>Upload</small></button>
+  <button class="nav-btn" data-page="profile"><span>♙</span><small>Profile</small></button>
+</nav>
+
+<section id="adDetails" class="overlay">
+  <button class="back" data-close>← Back</button>
+  <img id="detailImage" src="" alt="">
+  <p id="detailCategory" class="accent"></p>
+  <h2 id="detailTitle"></h2>
+  <p id="detailPrice" class="bold"></p>
+  <p id="detailDescription"></p>
+  <p id="detailLocation" class="hint"></p>
+  <p id="detailContact" class="hint"></p>
+  <p id="detailViews" class="hint"></p>
+  <button id="mainAdAction" class="primary-btn">Visit Website</button>
+  <button id="saveAdBtn" class="ghost-btn">♡ Save advertisement</button>
+  <button id="shareAdBtn" class="ghost-btn">Share advertisement</button>
+  <button id="boostAdBtn" class="ghost-btn" hidden>🚀 Boost for ₦1,000</button>
+  <button id="reportAdBtn" class="ghost-btn">Report advertisement</button>
+  <button id="deleteAdBtn" class="ghost-btn danger" hidden>Delete my advertisement</button>
+</section>
+
+<section id="authPage" class="overlay auth">
+  <div class="auth-container">
+    <button class="back" data-close>← Back</button>
+    <h2>Welcome to ADVERTISER</h2>
+    <div class="auth-tabs">
+      <button type="button" id="loginTab" class="active">Login</button>
+      <button type="button" id="signupTab">Sign up</button>
+    </div>
+    <form id="loginForm" class="auth-form active">
+      <label for="loginEmail">Email</label><input id="loginEmail" type="email" required>
+      <label for="loginPassword">Password</label><input id="loginPassword" type="password" required>
+      <button type="submit" class="primary-btn">Login</button>
+      <button type="button" id="forgotBtn" class="link-btn">Forgot password?</button>
+      <p id="loginMessage" class="form-message"></p>
+    </form>
+    <form id="signupForm" class="auth-form">
+      <label for="signupName">Full name</label><input id="signupName" type="text" required>
+      <label for="signupEmail">Email</label><input id="signupEmail" type="email" required>
+      <label for="signupPassword">Password</label><input id="signupPassword" type="password" minlength="6" required>
+      <label for="signupConfirmPassword">Confirm password</label><input id="signupConfirmPassword" type="password" minlength="6" required>
+      <button type="submit" class="primary-btn">Create account</button>
+      <p id="signupMessage" class="form-message"></p>
+    </form>
+  </div>
+</section>
+
+<section id="viewer" class="overlay viewer">
+  <div class="viewer-bar">
+    <button class="icon-btn" data-close aria-label="Close">✕</button>
+    <span id="viewerTitle"></span>
+    <button id="viewerExt" class="icon-btn" aria-label="Open in browser">↗</button>
+  </div>
+  <p class="viewer-hint">If the page stays blank, that site blocks in-app viewing. Tap ↗ to open it in your browser.</p>
+  <iframe id="viewerFrame" allow="autoplay; fullscreen" referrerpolicy="no-referrer"></iframe>
+</section>
+
+<div id="toast" class="toast"></div>
+
+<!-- Shows any JavaScript error in red at the top of the screen. Delete this block when the app works. -->
+<script>
+window.onerror=function(m,s,l){document.body.insertAdjacentHTML('afterbegin','<pre style="position:fixed;top:0;left:0;right:0;z-index:9999;background:#fff;color:red;padding:8px;font-size:12px;white-space:pre-wrap">'+m+' @ '+(s||'').split('/').pop()+':'+l+'</pre>')};
+window.addEventListener('unhandledrejection',function(e){document.body.insertAdjacentHTML('afterbegin','<pre style="position:fixed;top:0;left:0;right:0;z-index:9999;background:#fff;color:red;padding:8px;font-size:12px;white-space:pre-wrap">Promise error: '+((e.reason&&e.reason.message)||e.reason)+'</pre>')});
+</script>
+<script src="supabase.js"></script>
+</body>
+</html>
