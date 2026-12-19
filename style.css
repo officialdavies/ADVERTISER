@@ -94,3 +94,10 @@ textarea{resize:vertical}
 .nav-btn.active{color:var(--brand)}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:#111;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:500;max-width:90%;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
+.field-error{color:var(--danger);font-size:13px;font-weight:600;margin-top:6px}
+.field-error:empty{display:none}
+#advertisementFeed{grid-auto-rows:var(--rowh,220px);scroll-snap-type:y proximity;scroll-padding-top:12px}
+#advertisementFeed .ad-card{display:flex;flex-direction:column;scroll-snap-align:start}
+#advertisementFeed .ad-card img,#advertisementFeed .noimg{flex:1;min-height:0;height:0}
+#advertisementFeed .ad-card-content{flex:none}
+#advertisementFeed .loading-text{grid-column:1/-1}
