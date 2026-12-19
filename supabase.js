@@ -312,4 +312,92 @@ $('reportAdBtn').onclick = async () => {
 $('deleteAdBtn').onclick = async () => {
   if (!confirm('Delete this advertisement permanently?')) return;
   if (cur.image_url) await sb.storage.from(STORAGE_BUCKET).remove([cur.image_url]);
-  const { error } = await sb.from('advertisements').delete().eq('id', cur.id
+  const { error } = await sb.from('advertisements').delete().eq('id', cur.id).eq('user_id', user.id);
+  if (error) return toast(error.message);
+  toast('Deleted'); history.back(); loadMyAds(); loadAds();
+};
+$('boostAdBtn').onclick = async () => {
+  if (!confirm('Boost this advertisement for ₦1,000? Boosted ads are shown to more people.')) return;
+  const { error } = await sb.rpc('request_boost', { p_id: cur.id });
+  if (error) return toast(error.message);
+  cur.boost_status = 'requested'; $('boostAdBtn').hidden = true; toast('Boost requested. See Payment history.');
+};
+
+/* ---------- Upload ---------- */
+function thumbError(msg) { $('thumbError').textContent = msg || ''; }
+$('adThumbnail').onchange = e => {
+  const f = e.target.files[0]; $('thumbnailPreview').innerHTML = ''; thumbError('');
+  if (!f) return;
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) { thumbError('Choose a JPG, PNG or WebP image.'); e.target.value = ''; return; }
+  if (f.size > MAX_IMG_BYTES) { thumbError('This image is ' + (f.size / 1048576).toFixed(1) + ' MB. Image must not exceed 2 MB.'); e.target.value = ''; return; }
+  $('thumbnailPreview').innerHTML = `<img src="${URL.createObjectURL(f)}" alt="Thumbnail preview">`;
+};
+$('advertisementForm').onsubmit = async e => {
+  e.preventDefault(); if (!user) return openAuth();
+  const m = $('uploadMessage'), btn = $('publishAdBtn'), file = $('adThumbnail').files[0];
+  m.textContent = '';
+  if (!file) { thumbError('Please choose a thumbnail image.'); return; }
+  if (file.size > MAX_IMG_BYTES) { thumbError('Image must not exceed 2 MB.'); return; }
+  let link = $('externalUrl').value.trim(); if (!/^https?:\/\//i.test(link)) link = 'https://' + link;
+  try { new URL(link); } catch (x) { m.textContent = 'Enter a valid advertisement link.'; return; }
+  btn.disabled = true; btn.textContent = 'Publishing...';
+  let path = null;
+  try {
+    const blob = await compress(file, 1200);
+    path = `${user.id}/${crypto.randomUUID()}.jpg`;
+    const up = await sb.storage.from(STORAGE_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+    if (up.error) throw new Error('Thumbnail upload failed: ' + up.error.message);
+    const price = $('adPrice').value;
+    const row = {
+      user_id: user.id, category_id: Number($('adCategory').value), subcategory: $('adSub').value || null,
+      ad_type: $('adType').value, title: $('adTitle').value.trim(), description: $('adDescription').value.trim(),
+      image_url: path, external_url: link, button_text: $('adButtonTextCustom').value.trim() || $('adButtonText').value,
+      price: price === '' ? null : Number(price), location: $('adLocation').value.trim() || null,
+      contact_info: $('adContact').value.trim() || null, status: 'approved'
+    };
+    let r = await sb.from('advertisements').insert(row).select('id').single();
+    if (r.error && /subcategory/i.test(r.error.message)) { delete row.subcategory; r = await sb.from('advertisements').insert(row).select('id').single(); }
+    if (r.error) { await sb.storage.from(STORAGE_BUCKET).remove([path]); throw r.error; }
+    let msg = 'Published! Your advertisement is live.';
+    if ($('boostCheck').checked) { const b = await sb.rpc('request_boost', { p_id: r.data.id }); msg += b.error ? ' Boost request failed; try again from My advertisements.' : ' Boost requested.'; }
+    e.target.reset(); $('thumbnailPreview').innerHTML = ''; thumbError(''); $('adSub').innerHTML = '<option value="">None</option>';
+    toast(msg); await loadAds(); showPage('home');
+  } catch (err) { console.error(err); m.textContent = err.message || 'Could not publish advertisement.'; }
+  btn.disabled = false; btn.textContent = 'Publish advertisement';
+};
+
+/* ---------- Settings ---------- */
+function fillSettings() {
+  $('themeSelect').value = localStorage.getItem('theme') || 'system';
+  $('settingsName').value = user?.user_metadata?.full_name || '';
+}
+$('settingsForm').onsubmit = async e => {
+  e.preventDefault(); const n = $('settingsName').value.trim(); if (!n) return;
+  const { data, error } = await sb.auth.updateUser({ data: { full_name: n } });
+  if (error) return toast(error.message);
+  user = data.user; paintProfile(); toast('Name updated');
+};
+$('passwordForm').onsubmit = async e => {
+  e.preventDefault(); const { error } = await sb.auth.updateUser({ password: $('newPassword').value });
+  toast(error ? error.message : 'Password changed'); if (!error) e.target.reset();
+};
+$('clearSavedBtn').onclick = () => { if (!confirm('Clear all saved advertisements?')) return; setSaved([]); toast('Saved advertisements cleared'); };
+$('shareAppBtn').onclick = async () => { const d = { title: 'ADVERTISER', text: 'Check out ADVERTISER', url: location.origin }; try { navigator.share ? await navigator.share(d) : (await navigator.clipboard.writeText(d.url), toast('Link copied')); } catch (e) {} };
+$('supportLink').href = 'mailto:' + SUPPORT_EMAIL + '?subject=ADVERTISER support';
+
+/* ---------- Start ---------- */
+applyTheme();
+matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change', applyTheme);
+let started = false;
+async function start() {
+  $('advertisementFeed').innerHTML = '<p class="loading-text">Connecting...</p>';
+  try { await loadLib(); }
+  catch (e) { $('advertisementFeed').innerHTML = '<p class="loading-text">Could not connect. Check your internet.<br><br><button class="chip active" data-retry>Retry</button></p>'; return; }
+  if (!started) {
+    started = true; sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    sb.auth.onAuthStateChange((ev, s) => { user = s?.user || null; setTimeout(refreshUser, 0); });
+  }
+  try { const { data } = await sb.auth.getSession(); user = data?.session?.user || null; } catch (e) {}
+  await Promise.all([refreshUser(), loadCategories()]); await loadAds();
+}
+start();
